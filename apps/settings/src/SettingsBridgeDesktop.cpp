@@ -485,20 +485,14 @@ void SettingsBridge::startIntegrationProbe(const QVariantMap& replyMap)
             QStringList loadedEffects;
             bool kwinAvailable = false;
             if (!interrupted) {
-                QDBusInterface effectsService(QStringLiteral("org.kde.KWin"),
-                    QStringLiteral("/Effects"),
-                    QStringLiteral("org.freedesktop.DBus.Properties"), sessionBus);
-                effectsService.setTimeout(kDbusProbeTimeoutMs);
-                const QDBusMessage propertyReply = effectsService.call(QStringLiteral("Get"),
-                    QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("loadedEffects"));
-                kwinAvailable = propertyReply.type() == QDBusMessage::ReplyMessage
-                    && !propertyReply.arguments().isEmpty();
+                const QDBusReply<QDBusVariant> propertyReply = boundedBusCall(sessionBus,
+                    QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
+                    QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"),
+                    { QVariant(QStringLiteral("org.kde.kwin.Effects")),
+                        QVariant(QStringLiteral("loadedEffects")) });
+                kwinAvailable = propertyReply.isValid();
                 if (kwinAvailable) {
-                    const QVariant value = propertyReply.arguments().constFirst();
-                    const QVariant payload
-                        = value.metaType() == QMetaType::fromType<QDBusVariant>()
-                        ? qvariant_cast<QDBusVariant>(value).variant() : value;
-                    loadedEffects = payload.toStringList();
+                    loadedEffects = qdbus_cast<QStringList>(propertyReply.value().variant());
                 }
             }
             result.insert(
