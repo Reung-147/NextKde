@@ -1,4 +1,5 @@
 #include "WindowSettings.h"
+#include "../../../kwin/common/buttonallowlist.h"
 #include <QCoreApplication>
 #include "../../../platform/src/windowanimation/AnimationTask.h"
 #include "../../../platform/src/windowanimation/NativeGenie.h"
@@ -131,6 +132,7 @@ QVariantMap WindowSettings::state() const {
     const auto buttonsDoc = read(path(QStringLiteral("window-buttons.json")));
     const auto buttonsDefault = buttonsDoc.value(QStringLiteral("default")).toObject();
     const QString buttonGlyphMode = buttonsDefault.value(QStringLiteral("glyphMode")).toString(QStringLiteral("always"));
+    const auto allowlist = KOS::ButtonAllowlist::fromJson(buttonsDoc);
     QStringList buttonExclusions;
     const auto buttonApps = buttonsDoc.value(QStringLiteral("apps")).toObject();
     for (auto it = buttonApps.constBegin(); it != buttonApps.constEnd(); ++it) {
@@ -173,6 +175,8 @@ QVariantMap WindowSettings::state() const {
             {"closeAnimation", animation.readEntry("CloseAnimation", QStringLiteral("scale"))},
             {"decoration", decoration.readEntry("library", QStringLiteral("org.kde.breeze"))},
             {"buttonGlyphMode", buttonGlyphMode},
+            {"buttonAllowlistEnabled", allowlist.enabled},
+            {"buttonAllowlist", allowlist.classes},
             {"buttonExclusions", buttonExclusions},
             {"independentButtonBackground", buttonsDoc.value("independentButtonBackground").toBool(false)},
             {"windowButtonRules", windowButtonRules}};
@@ -340,6 +344,58 @@ bool WindowSettings::setButtonGlyphMode(const QString &mode) {
         syncGtkControls(gtkEnabled, current.value("buttonGlyphMode").toString(), ignored);
     }
     if (saved) reconfigure(QStringLiteral("kos_bridge"));
+    emit changed();
+    return saved;
+}
+bool WindowSettings::setButtonAllowlistEnabled(bool enabled) {
+    return patchButtonAllowlist([enabled](QJsonObject &doc, QStringList &) {
+        doc.insert("buttonListMode", enabled ? "allowlist" : "blocklist");
+    });
+}
+bool WindowSettings::setButtonAllowed(const QString &appClass, bool allowed) {
+    const QString klass = appClass.trimmed();
+    if (klass.isEmpty()) {
+        m_error = QStringLiteral("Application class cannot be empty");
+        emit changed();
+        return false;
+    }
+    return patchButtonAllowlist([&](QJsonObject &, QStringList &classes) {
+        classes.removeAll(klass);
+        if (allowed) classes.append(klass);
+        classes.sort();
+    });
+}
+bool WindowSettings::patchButtonAllowlist(const std::function<void(QJsonObject &, QStringList &)> &mutator) {
+    m_error.clear();
+    const QString filename = path(QStringLiteral("window-buttons.json"));
+    QDir().mkpath(QFileInfo(filename).absolutePath());
+    QLockFile lock(filename + QStringLiteral(".lock"));
+    if (!lock.tryLock(0)) {
+        m_error = QStringLiteral("The configuration is being updated; please retry");
+        emit changed();
+        return false;
+    }
+    auto doc = read(filename, &m_error);
+    if (!m_error.isEmpty()) { emit changed(); return false; }
+    const auto entries = doc.value("buttonAllowlist");
+    if (!entries.isUndefined() && !entries.isArray()) {
+        m_error = QStringLiteral("buttonAllowlist must be an array");
+        emit changed();
+        return false;
+    }
+    for (const auto &entry : entries.toArray()) {
+        if (entry.toString().trimmed().isEmpty()) {
+            m_error = QStringLiteral("Application class cannot be empty");
+            emit changed();
+            return false;
+        }
+    }
+    auto classes = KOS::ButtonAllowlist::fromJson(doc).classes;
+    const auto original = doc;
+    mutator(doc, classes);
+    doc.insert("buttonAllowlist", QJsonArray::fromStringList(classes));
+    const bool saved = doc == original || write(filename, doc, m_error);
+    if (saved && doc != original) reconfigure(QStringLiteral("kos_bridge"));
     emit changed();
     return saved;
 }

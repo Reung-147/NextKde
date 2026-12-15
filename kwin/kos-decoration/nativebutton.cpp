@@ -29,7 +29,8 @@ void NativeButton::paint(QPainter *painter, const QRectF &)
     painter->setRenderHint(QPainter::Antialiasing);
     const QPointF center = geometry().center();
     const QRectF dot(center-QPointF(7,7), QSizeF(14,14));
-    if (type() == ButtonType::Close || type() == ButtonType::Minimize || type() == ButtonType::Maximize) {
+    if (owner->useTrafficLights()
+        && (type() == ButtonType::Close || type() == ButtonType::Minimize || type() == ButtonType::Maximize)) {
         const Type light = type() == ButtonType::Close ? Close : type() == ButtonType::Minimize ? Minimize : Maximize;
         if (isHovered()) drawHoverRing(*painter, dot, light, client->palette().color(QPalette::Window).lightness()<128);
         if (isPressed()) painter->setOpacity(.8);
@@ -41,6 +42,31 @@ void NativeButton::paint(QPainter *painter, const QRectF &)
         painter->setBrush(isChecked() ? painter->pen().color() : Qt::transparent);
         const QRectF mark(center-QPointF(5,5), QSizeF(10,10));
         switch (type()) {
+        // A server-decorated client has no buttons of its own to fall back to.
+        case ButtonType::Close:
+        case ButtonType::Minimize:
+        case ButtonType::Maximize:
+            painter->setBrush(Qt::NoBrush);
+            if (isHovered()) {
+                painter->setBrush(client->palette().color(QPalette::Highlight));
+                painter->setPen(Qt::NoPen);
+                painter->drawEllipse(center, 11, 11);
+                painter->setPen(QPen(client->palette().color(QPalette::HighlightedText), 1.5));
+                painter->setBrush(Qt::NoBrush);
+            }
+            if (type() == ButtonType::Close) {
+                painter->drawLine(mark.topLeft(), mark.bottomRight());
+                painter->drawLine(mark.topRight(), mark.bottomLeft());
+            } else if (type() == ButtonType::Minimize) {
+                painter->drawLine(mark.bottomLeft(), mark.bottomRight());
+            } else if (client->isMaximized()) {
+                painter->drawRect(mark.adjusted(0, 3, -3, 0));
+                painter->drawPolyline(QPolygonF{center+QPointF(-2,-2), mark.topLeft()+QPointF(3,0),
+                    mark.topRight(), mark.bottomRight()-QPointF(0,3), center+QPointF(2,2)});
+            } else {
+                painter->drawRect(mark);
+            }
+            break;
         case ButtonType::Menu:
         case ButtonType::ApplicationMenu:
             for (int y : {-4,0,4}) painter->drawLine(center+QPointF(-5,y),center+QPointF(5,y));

@@ -27,15 +27,19 @@ ColumnLayout {
         return source;
     }
     readonly property var snapshot: backend ? backend.state : ({})
+    readonly property bool allowlistEnabled: snapshot.buttonAllowlistEnabled === true
+    readonly property var listedClasses: (allowlistEnabled ? snapshot.buttonAllowlist : snapshot.buttonExclusions) ?? []
+    function setListed(klass, listed) {
+        return allowlistEnabled ? backend.setButtonAllowed(klass, listed) : backend.setButtonExclusion(klass, listed);
+    }
     readonly property var availableRunningApps: {
-        const excluded = snapshot.buttonExclusions ?? [];
         const apps = [];
         for (const app of runningApps) {
             const classes = [];
             const reportedClasses = app.windowClasses || [];
             for (let i = 0; i < reportedClasses.length; ++i) {
                 const cls = String(reportedClasses[i]);
-                if (cls && excluded.indexOf(cls) < 0 && !cls.split(" ").some(token => token && excluded.indexOf(token) >= 0))
+                if (cls && listedClasses.indexOf(cls) < 0 && !cls.split(" ").some(token => token && listedClasses.indexOf(token) >= 0))
                     classes.push(cls);
             }
             if (app.appId && classes.length > 0)
@@ -56,7 +60,7 @@ ColumnLayout {
     function addManualExclusion() {
         if (!backend || manualExclusionInput.text.trim().length === 0)
             return;
-        if (backend.setButtonExclusion(manualExclusionInput.text, true))
+        if (setListed(manualExclusionInput.text, true))
             manualExclusionInput.text = "";
     }
     Connections {
@@ -213,13 +217,29 @@ ColumnLayout {
             }
         }
         Demo.SettingsItem {
-            title: I18n.tr("Hide KOS window buttons for selected apps")
+            title: I18n.tr("Window button app list")
             separator: false
             verticalPadding: 4
-            description: I18n.tr("Hide KOS buttons for listed apps; keep their original buttons.")
+            description: windowPage.allowlistEnabled
+                ? I18n.tr("Show KOS buttons only for listed apps.")
+                : I18n.tr("Hide KOS buttons for listed apps; keep their original buttons.")
+            Controls.SettingsNavBar {
+                colors: windowPage.colors
+                materialForm: windowPage.materialForm
+                objectName: "windowButtonListMode"
+                disabled: windowPage.backend === null
+                model: [
+                    {id: "blocklist", label: I18n.tr("Blocklist")},
+                    {id: "allowlist", label: I18n.tr("Allowlist")}
+                ]
+                currentIndex: windowPage.allowlistEnabled ? 1 : 0
+                onSelectionChanged: function (index) {
+                    windowPage.backend.setButtonAllowlistEnabled(index === 1);
+                }
+            }
         }
         Repeater {
-            model: windowPage.snapshot.buttonExclusions ?? []
+            model: windowPage.listedClasses
             delegate: Demo.SettingsItem {
                 id: exclusionRow
                 required property string modelData
@@ -254,7 +274,7 @@ ColumnLayout {
                         text: I18n.tr("Remove")
                         iconName: "close"
                         enabled: windowPage.backend !== null
-                        onClicked: windowPage.backend.setButtonExclusion(exclusionRow.modelData, false)
+                        onClicked: windowPage.setListed(exclusionRow.modelData, false)
                     }
                 }
             }
@@ -305,7 +325,7 @@ ColumnLayout {
                     const app = windowPage.availableRunningApps[runningAppsBox.currentIndex];
                     if (app)
                         for (const cls of app.windowClasses)
-                            windowPage.backend.setButtonExclusion(cls, true);
+                            windowPage.setListed(cls, true);
                 }
             }
         }

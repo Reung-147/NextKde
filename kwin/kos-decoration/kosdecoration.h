@@ -1,6 +1,7 @@
 #pragma once
 
 #include <KDecoration3/Decoration>
+#include "../common/buttonallowlist.h"
 
 // The QVariantList default argument below is instantiated by moc, which needs
 // QVariant complete rather than merely forward-declared.
@@ -24,6 +25,7 @@ public:
     void paint(QPainter *painter, const QRectF &repaintArea) override;
 
 public:
+    bool useTrafficLights() const;
     bool showButtonGlyphs() const;
 
 private:
@@ -46,6 +48,7 @@ private:
     KDecoration3::DecorationButtonGroup *m_leftButtons = nullptr;
     KDecoration3::DecorationButtonGroup *m_rightButtons = nullptr;
     QFileSystemWatcher m_buttonWatcher;
+    ButtonAllowlist m_allowlist;
     bool m_hoverGlyphs = false;
     bool m_updatingGeometry = false;
     bool m_bridgeShadowActive = false;

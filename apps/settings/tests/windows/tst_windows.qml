@@ -32,6 +32,13 @@ Item {
         function requestAnimation(kind, value) { change(kind + "Animation", value); return true }
         function setIndependentButtonBackground(value) { change("independentButtonBackground", value); return true }
         function setButtonGlyphMode(value) { change("buttonGlyphMode", value); return true }
+        function setButtonAllowlistEnabled(value) { change("buttonAllowlistEnabled", value); return true }
+        function setButtonAllowed(value, allowed) {
+            const list = (state.buttonAllowlist || []).filter(item => item !== value)
+            if (allowed) list.push(value)
+            change("buttonAllowlist", list)
+            return true
+        }
         function setButtonExclusion(value, excluded) {
             const klass = value.trim()
             if (!klass) return false
@@ -153,6 +160,26 @@ Item {
                     compare(backend.state[kind+"Animation"], styles[i])
                 }
             }
+        }
+        function test_button_lists() {
+            backend.setButtonExclusion("firefox", true)
+            const mode = control("windowButtonListMode")
+            compare(mode.currentIndex, 0)
+            clickControl(mode, mode.width * .75, mode.height / 2)
+            tryCompare(mode, "currentIndex", 1)
+            const picker = control("windowButtonRunningApps")
+            tryCompare(picker.model, "length", 2)
+            const add = control("addRunningWindowButtonExclusion")
+            clickControl(add, add.width / 2, add.height / 2)
+            compare(backend.state.buttonAllowlist, ["firefox"])
+            const row = control("windowButtonExclusionRow_firefox")
+            const remove = findChild(row, "removeWindowButtonExclusion")
+            clickControl(remove, remove.width / 2, remove.height / 2)
+            compare(backend.state.buttonAllowlist, [])
+            clickControl(mode, mode.width * .25, mode.height / 2)
+            tryCompare(mode, "currentIndex", 0)
+            compare(backend.state.buttonExclusions, ["firefox"])
+            tryVerify(() => picker.model.length === 1)
         }
         function test_running_app_exclusion() {
             const picker = control("windowButtonRunningApps")

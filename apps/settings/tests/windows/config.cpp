@@ -187,6 +187,19 @@ int main(int argc, char **argv) {
     auto getButtons = [&]() { QFile f(buttonsFilename); CHECK(f.open(QIODevice::ReadOnly)); return f.readAll(); };
     putButtons(R"({"default":{"glyphMode":"hover","background":"dark"},"extra":"keep","apps":{"keep.enabled":{"showButtons":true,"background":"dark"},"md.obsidian.Obsidian":{"showButtons":false,"background":"light"}},"rules":[{"match":{"class":"qq"},"showButtons":true}]})");
     CHECK(settings.state()["buttonExclusions"].toStringList()==QStringList{"md.obsidian.Obsidian"});
+    CHECK(!settings.state()["buttonAllowlistEnabled"].toBool());
+    const auto defaults = settings.state()["buttonAllowlist"].toStringList();
+    CHECK(defaults.contains("org.kde.konsole") && defaults.contains("org.kde.dolphin") && defaults.contains("kos-settings"));
+    CHECK(settings.setButtonAllowlistEnabled(true));
+    CHECK(settings.state()["buttonAllowlistEnabled"].toBool());
+    for (const auto &klass : defaults) CHECK(settings.setButtonAllowed(klass, false));
+    CHECK(settings.setButtonAllowlistEnabled(false));
+    CHECK(settings.setButtonAllowlistEnabled(true));
+    CHECK(settings.state()["buttonAllowlist"].toStringList().isEmpty());
+    CHECK(settings.setButtonAllowed(" firefox ", true));
+    CHECK(settings.setButtonAllowed("firefox", true));
+    CHECK(settings.setButtonAllowlistEnabled(false));
+    CHECK(settings.state()["buttonAllowlist"].toStringList()==QStringList{"firefox"});
     CHECK(settings.setButtonExclusion(" firefox ", true));
     CHECK(settings.state()["buttonExclusions"].toStringList()==QStringList({"firefox", "md.obsidian.Obsidian"}));
     auto buttonsJson=QJsonDocument::fromJson(getButtons()).object();
@@ -223,6 +236,10 @@ int main(int argc, char **argv) {
     CHECK(!settings.error().isEmpty());
     CHECK(getButtons()==beforeInvalidButtons);
     { QLockFile lock(buttonsFilename+".lock"); CHECK(lock.tryLock(0)); CHECK(!settings.setButtonExclusion("firefox", true)); CHECK(getButtons()==beforeInvalidButtons); }
+    { QLockFile lock(buttonsFilename+".lock"); CHECK(lock.tryLock(0)); CHECK(!settings.setButtonAllowlistEnabled(true)); CHECK(getButtons()==beforeInvalidButtons); }
+    putButtons(R"({"buttonAllowlist":[42]})");
+    CHECK(!settings.setButtonAllowed("firefox", true));
+    CHECK(getButtons()==R"({"buttonAllowlist":[42]})");
     putButtons("malformed"); CHECK(!settings.setButtonExclusion("firefox", true)); CHECK(getButtons()=="malformed");
     putButtons(R"({"apps":[]})"); CHECK(!settings.setButtonExclusion("firefox", true)); CHECK(getButtons()==R"({"apps":[]})");
     putButtons(R"({"apps":{"firefox":true}})"); CHECK(!settings.setButtonExclusion("firefox", true)); CHECK(getButtons()==R"({"apps":{"firefox":true}})");

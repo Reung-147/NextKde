@@ -1239,6 +1239,28 @@ void testIndependentBackground()
     CHECK(resolved.coverage == saved.coverage); // Reactivating restores the cover.
 }
 
+void testButtonAllowlist()
+{
+    removeRulesFile();
+    writeUserConfig(R"({"buttonListMode":"allowlist","buttonAllowlist":["listed"],
+        "apps":{"listed":{"showButtons":false,"glyphMode":"hover"},"other":{"showButtons":true}},
+        "rules":[{"match":{"class":"other"},"showButtons":true}]})");
+    ButtonConfig config;
+    const auto listed = config.getAppConfig(query(QStringLiteral("instance listed")));
+    CHECK(listed.allowedByList && listed.showButtons && listed.glyphMode == GlyphMode::Hover);
+    for (const auto &name : {"other", "Listed", "listed.extra", ""}) {
+        const auto other = config.getAppConfig(query(QString::fromLatin1(name)));
+        CHECK(!other.allowedByList && !other.showButtons);
+    }
+    writeUserConfig(R"({"buttonListMode":"allowlist","buttonAllowlist":[]})");
+    config.load();
+    CHECK(!config.getAppConfig(query(QStringLiteral("org.kde.konsole"))).showButtons);
+    writeUserConfig(R"({"buttonListMode":"blocklist","apps":{"listed":{"showButtons":false}}})");
+    config.load();
+    CHECK(!config.getAppConfig(query(QStringLiteral("listed"))).showButtons);
+    CHECK(config.getAppConfig(query(QStringLiteral("other"))).showButtons);
+}
+
 void testOverlayModesAndScopes()
 {
     removeRulesFile();
@@ -1758,6 +1780,7 @@ int main(int argc, char **argv)
     testFormaControls();
     testStore();
     testIndependentBackground();
+    testButtonAllowlist();
     testOverlayModesAndScopes();
     testAdjustBar();
     testAdjustScopeResolution();

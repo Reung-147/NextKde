@@ -186,7 +186,16 @@ void KosDecoration::refreshButtonPreferences()
     const auto doc = file.isOpen() ? QJsonDocument::fromJson(file.readAll()) : QJsonDocument(QJsonObject{});
     if (!doc.isObject()) return;
     const bool hover = doc.object().value("default").toObject().value("glyphMode").toString() == "hover";
-    if (hover != m_hoverGlyphs) { m_hoverGlyphs = hover; update(); }
+    const auto list = ButtonAllowlist::fromJson(doc.object());
+    if (hover != m_hoverGlyphs || list.enabled != m_allowlist.enabled || list.classes != m_allowlist.classes) {
+        m_hoverGlyphs = hover;
+        m_allowlist = list;
+        update();
+    }
+}
+bool KosDecoration::useTrafficLights() const
+{
+    return !m_allowlist.enabled || m_allowlist.permits(window()->windowClass());
 }
 bool KosDecoration::showButtonGlyphs() const
 {

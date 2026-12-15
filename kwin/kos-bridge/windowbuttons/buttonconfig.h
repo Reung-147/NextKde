@@ -11,6 +11,7 @@
 #include <array>
 #include <optional>
 
+#include "../../common/buttonallowlist.h"
 #include "panelgeometry.h"
 #include "windowrules.h"
 
@@ -66,6 +67,7 @@ enum AppField : AppFieldMask {
 };
 
 struct AppConfig {
+    bool allowedByList = true;
     bool showButtons = true;
     // Explicitly qualified GTK CSD windows only. SSD still needs our panel.
     bool nativeGtkControls = false;
@@ -173,6 +175,7 @@ private:
     void recheckDecoration();
 
     AppConfig m_default;
+    ButtonAllowlist m_allowlist;
     QHash<QString, AppEntry> m_apps;
     QVector<AppRule> m_rules;
     WindowRuleStore m_store;

@@ -23,6 +23,8 @@ public:
     Q_INVOKABLE bool setTakeover(bool enabled);
     bool setAnimation(const QString &kind, const QString &style);
     Q_INVOKABLE bool setButtonGlyphMode(const QString &mode);
+    Q_INVOKABLE bool setButtonAllowlistEnabled(bool enabled);
+    Q_INVOKABLE bool setButtonAllowed(const QString &appClass, bool allowed);
     Q_INVOKABLE bool setButtonExclusion(const QString &appClass, bool excluded);
     Q_INVOKABLE bool setIndependentButtonBackground(bool enabled);
     Q_INVOKABLE bool setWindowButtonRuleMode(const QString &ruleId, const QString &mode);
@@ -33,6 +35,7 @@ public:
 signals:
     void changed();
 private:
+    bool patchButtonAllowlist(const std::function<void(QJsonObject &, QStringList &)> &mutator);
     bool patchAppearance(const QString &section, const QString &key, const QJsonValue &value);
     bool patchButtonRules(const std::function<bool(QJsonArray &rules, bool &shouldWrite)> &mutator);
     QString m_error;

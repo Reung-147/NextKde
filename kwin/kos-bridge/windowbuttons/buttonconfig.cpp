@@ -180,6 +180,7 @@ void ButtonConfig::load()
 
     m_default = AppConfig();
     m_independentButtonBackground = false;
+    m_allowlist = {};
     m_apps.clear();
     m_rules.clear();
 
@@ -201,6 +202,7 @@ void ButtonConfig::load()
     }
 
     const QJsonObject root = document.object();
+    m_allowlist = ButtonAllowlist::fromJson(root);
     m_independentButtonBackground = root.value("independentButtonBackground").toBool(false);
 
     if (root.contains("default")) {
@@ -260,7 +262,8 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
 
     // 2. The app entry, key by key.
     if (const AppEntry *app = findApp(query.windowClass)) {
-        mergeInto(config, app->config, app->fields);
+        // Keep geometry and glyphs, but leave the inactive blocklist untouched.
+        mergeInto(config, app->config, m_allowlist.enabled ? app->fields & ~AppFieldShowButtons : app->fields);
     }
 
     // 3. The first matching hand-written rule, key by key.
@@ -298,6 +301,8 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
 
     // Global policy is applied after every app and machine rule. Rules cannot
     // re-enable button resizing or override the standard size in this mode.
+    config.allowedByList = m_allowlist.permits(query.windowClass);
+    if (!config.allowedByList) config.showButtons = false;
     config.nativeAppControls = hasFormaControls(query.windowClass);
     config.geometry.independentBackground = m_independentButtonBackground;
     config.kosDecorationSelected = m_kosDecorationSelected;
