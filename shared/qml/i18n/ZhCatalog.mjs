@@ -3,6 +3,14 @@
 // 规则：值必须与改造前界面上的中文逐字一致（含空格、间隔符与省略号），
 // 改动文案时同步更新对应键，不要只改一边。
 export const catalog = {
+    "Previous month": "上个月",
+    "Next month": "下个月",
+    "Open Calendar": "打开日历",
+    "No application activity yet.": "暂无应用使用记录。",
+    "Today's applications": "今日应用使用时长",
+    "Last 14 days": "最近 14 天",
+    "Average frequency": "平均频率",
+    "Data is unavailable. Waiting for the data service…": "数据暂不可用，正在等待数据服务…",
     "All Widgets": "所有小组件",
     "Adding widgets to the desktop is not available yet.": "暂不支持将小组件添加到桌面。",
     "Already on Desktop": "已在桌面上",

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { canPlace, declaredSizeCeiling, declaredSizeFloor, fitWidgets,
+import { freePosition, projectFreePosition, canPlace, declaredSizeCeiling, declaredSizeFloor, fitWidgets,
     insetRightEdge, isValidSize, magnetizedSize, maxSpanFor, minSpanFor,
     namedGallerySpan, nearestDeclaredSize, placeAnchoredWidget,
     resolveDeclaredSpan, savedPositionsAfterMove, widgetColumnLimit,
@@ -255,3 +255,16 @@ assert.deepEqual(
 assert.deepEqual(
     resolveDeclaredSpan(0, 0, [[1, 1], [2, 2]], [2, 2]),
     { span: [2, 2], changed: true });
+
+// Free placement round-trips fractional positions and stays visible when the
+// output or card changes size; invalid preferences fall back to grid layout.
+const freeArea = { x: 20, y: 56, width: 1000, height: 700 };
+const freeSaved = freePosition(183, 281, 200, 250, freeArea);
+assert.deepEqual(projectFreePosition(freeSaved, 200, 250, freeArea), { x: 183, y: 281 });
+assert.deepEqual(freePosition(-50, 9999, 200, 250, freeArea), { x: 0, y: 1 });
+assert.deepEqual(projectFreePosition({x: 1, y: 1}, 300, 350, freeArea), {x: 720, y: 406});
+assert.deepEqual(projectFreePosition({x: 1, y: 1}, 1200, 900, freeArea), {x: 20, y: 56});
+assert.deepEqual(projectFreePosition({x: -3, y: 9}, 200, 250, freeArea), {x: 20, y: 506});
+assert.equal(projectFreePosition(null, 200, 250, freeArea), null);
+assert.equal(projectFreePosition({x: "0.5", y: 0}, 200, 250, freeArea), null);
+assert.equal(projectFreePosition({x: NaN, y: 0}, 200, 250, freeArea), null);

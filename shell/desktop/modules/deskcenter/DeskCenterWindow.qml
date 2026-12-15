@@ -15,6 +15,7 @@ import qs.desktop.modules.dock
 import qs.desktop.modules.stage
 import "../../../Kos/Ui"
 import "WidgetLayout.mjs" as WidgetLayout
+import "WidgetCategories.mjs" as WidgetCategories
 import "DesktopGridMetrics.mjs" as DesktopGridMetrics
 import "DesktopOrder.mjs" as DesktopOrder
 import "WidgetGalleryDiagnostics.mjs" as WidgetDiagnostics
@@ -108,11 +109,7 @@ PanelWindow {
     // iPadOS scale rather than a collection of small floating macOS tiles.
     readonly property int columns: 10
     readonly property real sideMargin: 20
-    // Keep card sizing tied to the original grid metrics. The larger visual
-    // insets should consume the flexible desktop-file field on the right,
-    // rather than shrinking or reflowing the established widget layout.
-    readonly property real layoutBaseSideMargin: 8
-    readonly property real layoutBaseGap: 10
+    // Ten columns span the usable output, including the right-hand desktop.
     // The standalone Bar needs its 35px strip plus breathing room. Once Bar
     // content is hosted by Dock, reclaim that strip for widgets and desktop
     // files regardless of which edge hosts the Dock.
@@ -120,26 +117,22 @@ PanelWindow {
         AppearanceConfigService.barIntegratedWithDock
     readonly property real topInset: barIntegratedWithDock
         ? 24 : Math.max(56, ConfigService.barHeight + 21)
-    readonly property real bottomInset: Math.max(96, AppLauncherService.dockHeight + 24)
-    // A side dock reserves its own strip on the left/right edge; shift the
-    // grid and the desktop file field inward so the dock never covers them.
-    // AppLauncherService.dockHeight is the dock's short edge, which is
-    // exactly its width when the dock is docked to a side.
-    // Only "always" mode actually reserves that strip (the dock also sets a
-    // non-zero exclusiveZone only then); hidden/auto modes float over content,
-    // so reserving would leave an empty gap next to the collapsed bar.
-    readonly property real leftInset: ConfigService.position === "left"
-        && ConfigService.visibilityMode === "always"
-        ? AppLauncherService.dockHeight + 24 : root.sideMargin
-    readonly property real rightInset: ConfigService.position === "right"
-        && ConfigService.visibilityMode === "always"
-        ? AppLauncherService.dockHeight + 24 : root.sideMargin
+    // DockContainer publishes the resting short edge as dockHeight in all
+    // orientations. Keep that strip even while smart hiding slides it away.
+    readonly property real dockInset: Math.max(sideMargin,
+        AppLauncherService.dockHeight + _dockEdgeMargin + Math.max(12, _dockEdgeMargin))
+    readonly property real bottomInset: ConfigService.position === "bottom" ? dockInset : sideMargin
+    readonly property real leftInset: ConfigService.position === "left" ? dockInset : sideMargin
+    readonly property real rightInset: ConfigService.position === "right" ? dockInset : sideMargin
     readonly property real gap: AppearanceTokens.widget.gap
     readonly property real cellSize: Math.max(1,
-        (width - layoutBaseSideMargin * 2
-            - layoutBaseGap * (columns - 1)) / columns)
+        (width - leftInset - rightInset - gap * (columns - 1)) / columns)
     readonly property int usableRows: Math.max(0, Math.floor(
         (height - topInset - bottomInset + gap) / (cellSize + gap)))
+    readonly property rect freePlacementArea: Qt.rect(leftInset, topInset,
+        Math.max(0, width - leftInset - rightInset),
+        Math.max(0, height - topInset - bottomInset))
+    WidgetDetailsPopup { id: detailsPopup }
     property bool editMode: false
     // The gallery panel lives in its own Overlay-layer window
     // (WidgetGalleryWindow) so it can float above the Dock instead of
@@ -466,10 +459,15 @@ PanelWindow {
         const sizes = DeskCenterConfigService.parsedSizes()
         const positions = DeskCenterConfigService.displayPositionsForOutput(desktopOutput, widgetGeometry)
         return widgetInstances.map(widget => {
-            const position = positions[widget.id]
+            let position = positions[widget.id]
             const span = sizes[widget.id] === undefined
                 ? [widget.columns ?? 1, widget.rows ?? 1]
                 : DeskCenterConfigService.spanFor(widget.id)
+            const legacy = WidgetLayout.projectFreePosition(
+                DeskCenterConfigService.freePositionFor(desktopOutput, widget.id),
+                spanSize(span[0]), spanSize(span[1]), freePlacementArea)
+            if (legacy) position = WidgetLayout.snappedPosition(legacy.x - leftInset, legacy.y - topInset,
+                span[0], span[1], cellSize, gap, maximumWidgetColumns, usableRows)
             return Object.assign({}, widget, {
                 columns: span[0], rows: span[1],
                 column: position?.column ?? widget.column,
@@ -504,15 +502,7 @@ PanelWindow {
         : flowWidgetDefinitions
 
     FontMetrics { id: desktopFileFontMetrics }
-    readonly property var reservedFileMetrics: DesktopGridMetrics.metrics(
-        desktopFiles.layout.iconSize + 72, desktopFiles.layout.iconSize + 58,
-        desktopFiles.layout.iconSize + 12, desktopFiles.layout.iconSpacing, desktopFileFontMetrics.height)
-    readonly property int maximumWidgetColumns: WidgetLayout.widgetColumnLimit(
-        width - leftInset - rightInset, cellSize, gap,
-        reservedFileMetrics.cellWidth + reservedFileMetrics.gap,
-        desktopFiles.entriesForOutput(desktopOutput).length,
-        Math.floor((height - topInset - bottomInset + reservedFileMetrics.gap)
-            / (reservedFileMetrics.cellHeight + reservedFileMetrics.gap)))
+    readonly property int maximumWidgetColumns: columns
     readonly property string widgetGeometry: maximumWidgetColumns + ":" + usableRows
 
     readonly property var flowWidgetLayout: WidgetLayout.fitWidgets(
@@ -525,7 +515,7 @@ PanelWindow {
     readonly property var placements: groupsPlacement
         ? flowPlacements.concat([groupsPlacement])
         : flowPlacements
-    readonly property int widgetColumns: flowWidgetLayout.columns
+    readonly property int widgetColumns: Math.min(4, flowWidgetLayout.columns)
 
     function resizeWidget(widgetId, columns, rows) {
         const placement = placementFor(widgetId)
@@ -752,17 +742,12 @@ PanelWindow {
         objectName: "widget-drop-preview"
         z: 110
         readonly property var dragged: root.activeDragCard
-        // The highlight marks the cell the pointer is over, so it jumps from
-        // cell to cell: only ever one cell is lit. Sliding it across the cells
-        // in between read as several cells lighting up in a row.
+        // Preview the snapped grid position where the card will land.
         // Snapshot only live drag updates. Once the drag is gone, keep the
         // last target geometry and colour for the entire fade-out.
         property rect lastGeometry: Qt.rect(0, 0, 0, 0)
         readonly property rect previewGeometry: dragged !== null
-            ? Qt.rect(WidgetLayout.insetRightEdge(
-                    root.leftInset + dragged.dropPosition.column * (root.cellSize + root.gap),
-                    root.spanSize(dragged.displayColumns), root.width, root.rightInset),
-                root.topInset + dragged.dropPosition.row * (root.cellSize + root.gap),
+            ? Qt.rect(dragged.snappedDrop.x, dragged.snappedDrop.y,
                 root.spanSize(dragged.displayColumns), root.spanSize(dragged.displayRows))
             : lastGeometry
         onPreviewGeometryChanged: if (dragged !== null) lastGeometry = previewGeometry
@@ -862,19 +847,43 @@ PanelWindow {
             readonly property int maxDropColumns: modelData.id === "groups"
                 ? root.columns : root.maximumWidgetColumns
             allowColorArtwork: modelData.id !== "groups"
-            readonly property var dropPosition: WidgetLayout.snappedPosition(
-                x - root.leftInset, y - root.topInset,
+            readonly property var dropCell: WidgetLayout.snappedPosition(
+                targetX - root.leftInset, targetY - root.topInset,
                 displayColumns, displayRows, root.cellSize, root.gap,
-                maxDropColumns, root.usableRows)
-            readonly property bool dropAllowed: WidgetLayout.canPlace(root.placements,
-                modelData.id, dropPosition.column, dropPosition.row,
-                displayColumns, displayRows, maxDropColumns, root.usableRows)
+                root.maximumWidgetColumns, root.usableRows)
+            readonly property var snappedDrop: ({
+                x: root.leftInset + dropCell.column * (root.cellSize + root.gap),
+                y: root.topInset + dropCell.row * (root.cellSize + root.gap) })
+            readonly property bool dropAllowed: root.visible && ScreenLifecycle.outputAvailable
+                && !ScreenLifecycle.sessionLocked && WidgetLayout.canPlace(root.placements,
+                    widgetId, dropCell.column, dropCell.row, displayColumns, displayRows,
+                    root.maximumWidgetColumns, root.usableRows)
+            readonly property string detailKind: WidgetCategories.normalizeCategory(modelData.category)
+            // The official passive cards have hover-only input regions.
+            // A host click surface avoids competing passive tap grabs; the
+            // DragHandler takes over once movement exceeds its threshold.
+            readonly property bool hasDetails: ["clock", "system", "activity"].some(kind =>
+                String(modelData.packageId ?? "").startsWith("org.nextkde.widget." + kind + "."))
+            MouseArea {
+                anchors.fill: parent
+                enabled: card.hasDetails && !root.editMode
+                acceptedButtons: Qt.LeftButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    const appId = card.detailKind === "clock" ? "org.kde.kclock"
+                        : card.detailKind === "system" ? "org.kde.plasma-systemmonitor" : ""
+                    if (appId && AppPresentationService.entryFor(appId)) {
+                        detailsPopup.hide()
+                        AppActionService.launchById(appId, [])
+                    } else detailsPopup.showFor(card, card.detailKind)
+                }
+            }
             visible: placement !== null
             // Desktop widgets are part of the login arrival, not a static
             // layer that appears before the wallpaper, bar and dock.
             opacity: StartupReveal.widgetProgress
             enabled: StartupReveal.widgetProgress > 0
-            z: widgetDrag.active || resizeHandle.resizing ? 120 : (root.editMode ? 20 : 1)
+            z: widgetDrag.active || resizeHandle.resizing ? 120 : (root.editMode ? 20 : 4)
             // The grouped view draws its own full header (title + count +
             // search) inside DesktopGroupsContent; a card-level title here
             // would overlap it and render the label twice (ghosting).
@@ -910,15 +919,11 @@ PanelWindow {
             // Behaviors on these bindings: Qt's SpringAnimation integrates at a
             // fixed 16 ms step, so on a 240 Hz output a released card moved in
             // ~60 Hz quanta while the compositor kept presenting every frame.
-            // The grid is laid out from the left inset but still sized with the
-            // original 8 px layout margins, so its rightmost column overflows
-            // the right inset. Cap the committed cell here so the resize
-            // preview does not move the card's left edge.
             readonly property real targetX: WidgetLayout.insetRightEdge(
                 root.leftInset + (placement?.column ?? 0) * (root.cellSize + root.gap),
                 root.spanSize(displayColumns), root.width, root.rightInset) + dragOffsetX
-            readonly property real targetY: root.topInset
-                + (placement?.row ?? 0) * (root.cellSize + root.gap) + dragOffsetY
+            readonly property real targetY: (root.topInset
+                + (placement?.row ?? 0) * (root.cellSize + root.gap)) + dragOffsetY
             // The card and every widget inside it lay themselves out for the
             // cell size they have committed to, never for the mid-drag preview:
             // switching a widget to its other layout at the halfway point made
@@ -1043,7 +1048,7 @@ PanelWindow {
             DragHandler {
                 id: widgetDrag
                 target: null
-                enabled: root.editMode && !resizeHandle.resizing
+                enabled: !resizeHandle.resizing && !ScreenLifecycle.sessionLocked
                 acceptedButtons: Qt.LeftButton
                 onActiveTranslationChanged: {
                     if (!active)
@@ -1053,27 +1058,30 @@ PanelWindow {
                 }
                 onActiveChanged: {
                     if (active) {
+                        detailsPopup.hide()
                         card.pointerHeld = true
                         root.activeDragCard = card
                         return
                     }
                     card.pointerHeld = false
-                    const allowed = root.editMode && card.dropAllowed
-                    const destination = card.dropPosition
+                    const allowed = card.dropAllowed
+                    const destination = card.dropCell
                     const id = card.modelData.id
-                    const placements = root.placements
                     root.activeDragCard = null
                     card.dragOffsetX = 0
                     card.dragOffsetY = 0
                     if (allowed)
-                        DeskCenterConfigService.savePosition(root.desktopOutput, placements,
-                            id, destination.column, destination.row, root.widgetGeometry)
+                        DeskCenterConfigService.savePosition(root.desktopOutput, root.placements, id,
+                            destination.column, destination.row, root.widgetGeometry)
                 }
             }
 
             property bool widgetHovered: widgetHover.hovered
             onWidgetHoveredChanged: if (SpatialWallpaperService.layeredReady) root.updateSpatialWidgetRects()
-            HoverHandler { id: widgetHover }
+            HoverHandler {
+                id: widgetHover
+                cursorShape: card.hasDetails ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
 
             Rectangle {
                 z: 50

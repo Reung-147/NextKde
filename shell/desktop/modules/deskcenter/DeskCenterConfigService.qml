@@ -39,6 +39,7 @@ QtObject {
         property string sizesJson: "{}"
         property string orderJson: "[]"
         property string positionsJson: "{}"
+        property string freePositionsJson: "{}"
         // Placed package instances per output, plus the id-suffix counter.
         // Both live here because the desktop surface is recreated on every
         // login and must re-expand the placements from disk (R4).
@@ -104,6 +105,27 @@ QtObject {
         } catch (_) { return {} }
     }
 
+    function freePositionFor(output, widgetId) {
+        return parsedObject(_settings.freePositionsJson)[String(output)]?.[widgetId] ?? null
+    }
+
+    function saveFreePosition(output, widgetId, position) {
+        if (!widgetId || !position || !Number.isFinite(position.x)
+                || !Number.isFinite(position.y)) return false
+        const all = parsedObject(_settings.freePositionsJson)
+        const key = String(output)
+        const positions = Object.assign({}, all[key] ?? {})
+        positions[widgetId] = {
+            x: Math.max(0, Math.min(1, position.x)),
+            y: Math.max(0, Math.min(1, position.y))
+        }
+        all[key] = positions
+        _settings.freePositionsJson = JSON.stringify(all)
+        _settings.sync()
+        revision++
+        return true
+    }
+
     function displayPositionsForOutput(output, geometry) {
         const projection = projectedPositions[String(output)]
         return projection?.geometry === geometry ? projection.positions : positionsForOutput(output)
@@ -129,6 +151,11 @@ QtObject {
         projections[String(output)] = { geometry, positions: displayed }
         projectedPositions = projections
         _settings.positionsJson = JSON.stringify(all)
+        const legacy = parsedObject(_settings.freePositionsJson)
+        if (legacy[String(output)]) {
+            delete legacy[String(output)][widgetId]
+            _settings.freePositionsJson = JSON.stringify(legacy)
+        }
         _settings.sync()
         revision++
         return true
@@ -208,6 +235,12 @@ QtObject {
                 && Object.prototype.hasOwnProperty.call(positions, instanceId)) {
             delete positions[instanceId]
             _settings.positionsJson = JSON.stringify(allPositions)
+            changed = true
+        }
+        const freePositions = parsedObject(_settings.freePositionsJson)
+        if (freePositions[key] && Object.prototype.hasOwnProperty.call(freePositions[key], instanceId)) {
+            delete freePositions[key][instanceId]
+            _settings.freePositionsJson = JSON.stringify(freePositions)
             changed = true
         }
         const sizes = parsedObject(_settings.sizesJson)

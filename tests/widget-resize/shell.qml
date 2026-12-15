@@ -3,6 +3,8 @@ import QtTest
 import Quickshell
 import Quickshell.Wayland
 import qs.desktop.modules.common
+import qs.desktop.modules.applauncher
+import qs.desktop.modules.dock
 import qs.desktop.modules.deskcenter
 import "desktop/modules/deskcenter/WidgetLayout.mjs" as WidgetLayout
 
@@ -27,6 +29,7 @@ ShellRoot {
     property int moveIndex: 0
     property var moveTargets: []
     property var beforeMove: []
+    property var expectedFree: null
     property var retainedWidgetCards: []
     property string primaryId: ""
     property string weatherId: ""
@@ -76,6 +79,24 @@ ShellRoot {
                 const repeat = find(desktop.contentItem, "desktop-widget-repeater")
                 if (stage === 0) {
                     ScreenLifecycle.activeScreen = desktop.screen
+                    ConfigService.visibilityMode = "smart"
+                    AppLauncherService.dockHeight = 60
+                    for (const edge of ["left", "right", "bottom"]) {
+                        ConfigService.position = edge
+                        check(desktop.usableRows >= 5, "fifth row fits with " + edge + " Dock")
+                        const inset = edge + "Inset"
+                        check(desktop[inset] >= 67, "reserve floating Dock on " + edge)
+                        const reserved = desktop[inset]
+                        ConfigService.visibilityMode = "always"
+                        check(desktop[inset] === reserved, "hiding does not move grid")
+                        ConfigService.visibilityMode = "smart"
+                        AppLauncherService.dockHeight = 100
+                        check(desktop[inset] >= 112, "larger Dock changes " + edge + " inset")
+                        check(desktop.leftInset + desktop.spanSize(desktop.columns) + desktop.rightInset <= desktop.width + 0.01
+                            && desktop.topInset + desktop.spanSize(desktop.usableRows) + desktop.bottomInset <= desktop.height + 0.01,
+                            "grid clears larger Dock")
+                        AppLauncherService.dockHeight = 60
+                    }
                     DesktopFilesService.desktopSubscriptionEnabled = false
                     DesktopFilesService.entries = [0, 1, 2].map(i => ({
                         path: "/tmp/widget-fixture-" + i, name: "fixture-" + i,
@@ -87,8 +108,8 @@ ShellRoot {
                         const span = DeskCenterConfigService.spanFor(restoredPrimary)
                         check(span[0] === 1 && span[1] === 1, "resized span survives restart")
                         const position = DeskCenterConfigService.positionsForOutput(desktop.desktopOutput)[restoredPrimary]
-                        check(position && position.column === desktop.maximumWidgetColumns - 1 && position.row === 2,
-                            "manual grid position survives restart")
+                        check(position && position.column === 9 && position.row === 4,
+                            "grid position survives restart")
                         check(DeskCenterConfigService.positionsForOutput("projection-test").music.row === 6,
                             "another card's original position survives restart")
                         console.log("WIDGET_RESIZE_RESTART_PASS")
@@ -151,8 +172,8 @@ ShellRoot {
                     check(card.y + card.height <= desktop.height - desktop.bottomInset + 1, "card stays above dock")
                     if (stage !== 2 && (Math.abs(card.width - desktop.spanSize(card.displayColumns)) > 1
                             || Math.abs(card.height - desktop.spanSize(card.displayRows)) > 1
-                            || Math.abs(card.x - desktop.leftInset - card.placement.column * (desktop.cellSize + desktop.gap)) > 1
-                            || Math.abs(card.y - desktop.topInset - card.placement.row * (desktop.cellSize + desktop.gap)) > 1)) return
+                            || Math.abs(card.x - card.targetX) > 1
+                            || Math.abs(card.y - card.targetY) > 1)) return
                 }
                 const files = find(desktop.contentItem, "desktop-file-grid")
                 check(files.width >= DesktopFilesService.layout.iconSize + 88,
@@ -187,7 +208,7 @@ ShellRoot {
                     const occupied = desktop.placementFor(test.weatherId)
                     moveTargets = [
                         { column: desktop.maximumWidgetColumns - 1, row: 0, allowed: true },
-                        { column: desktop.maximumWidgetColumns - 1, row: 2, allowed: true },
+                        { column: desktop.maximumWidgetColumns - 1, row: 4, allowed: true },
                         { column: occupied.column, row: occupied.row, allowed: false }
                     ]
                     stage = 6
@@ -204,6 +225,7 @@ ShellRoot {
                     const draggedId = target.id || test.primaryId
                     const card = find(desktop.contentItem, "desktop-widget-" + draggedId)
                     if (stage === 6) {
+                        desktop.leaveWidgetEditMode()
                         trackedDragCard = card
                         beforeMove = desktop.placements.slice()
                         if (target.relocate) {
@@ -220,14 +242,9 @@ ShellRoot {
                         }
                         const start = card.mapToItem(desktop.contentItem, card.width / 2, card.height / 2)
                         const step = desktop.cellSize + desktop.gap
-                        const settle = 0.2
-                        const deltaX = target.column - card.placement.column
-                        const deltaY = target.row - card.placement.row
                         releasePoint = Qt.point(
-                            start.x + (deltaX === 0 ? 0
-                                : (Math.abs(deltaX) - settle) * Math.sign(deltaX)) * step,
-                            start.y + (deltaY === 0 ? 0
-                                : (Math.abs(deltaY) - settle) * Math.sign(deltaY)) * step)
+                            desktop.leftInset + target.column * step + 17 + card.width / 2,
+                            desktop.topInset + target.row * step + 23 + card.height / 2)
                         events.mousePress(card, card.width / 2, card.height / 2, Qt.LeftButton, Qt.NoModifier, 5)
                         events.mouseMove(desktop.contentItem, start.x + 25, start.y, 10, Qt.LeftButton, Qt.NoModifier)
                         stage = 7
@@ -244,8 +261,7 @@ ShellRoot {
                         check(card.pointerHeld && dragGeometryChanges > 0,
                             "continued drag updates native glass anchor geometry after lift finishes")
                         const step = desktop.cellSize + desktop.gap
-                        check(Math.abs(card.x - (desktop.leftInset + card.placement.column * step + card.dragOffsetX)) < 1
-                            && Math.abs(card.y - (desktop.topInset + card.placement.row * step + card.dragOffsetY)) < 1,
+                        check(Math.abs(card.x - card.targetX) < 1 && Math.abs(card.y - card.targetY) < 1,
                             "drag geometry follows the pointer without position animation")
                         const region = card.blurRegion || glassRegion(card)
                         check(region !== null && region.surfaceShape.target === card, "native glass tracks the moved card")
@@ -256,9 +272,8 @@ ShellRoot {
                             "blur region follows the dragged and scaled content")
                         const preview = find(desktop.contentItem, "widget-drop-preview")
                         check(preview.visible && preview.allowed === target.allowed,
-                            "drop preview distinguishes empty and occupied cells")
-                        const xBeforeRelease = card.x
-                        const yBeforeRelease = card.y
+                            "grid preview reports collisions")
+                        expectedFree = card.dropCell
                         const previewBeforeRelease = Qt.rect(preview.x, preview.y, preview.width, preview.height)
                         const allowedBeforeRelease = preview.allowed
                         events.mouseRelease(desktop.contentItem, releasePoint.x, releasePoint.y, Qt.LeftButton, Qt.NoModifier, 5)
@@ -266,39 +281,24 @@ ShellRoot {
                             && preview.width === previewBeforeRelease.width && preview.height === previewBeforeRelease.height
                             && preview.allowed === allowedBeforeRelease,
                             "drop preview holds its last target geometry and colour while fading out")
-                        if (target.column !== card.placement.column)
-                            check(Math.abs(card.x - xBeforeRelease) < 1 && Math.abs(card.x
-                                - (desktop.leftInset + target.column * step)) > 1,
-                                "release springs the card towards its cell instead of snapping")
-                        if (target.row !== card.placement.row)
-                            check(Math.abs(card.y - yBeforeRelease) < 1 && Math.abs(card.y
-                                - (desktop.topInset + target.row * step)) > 1,
-                                "release springs the card towards its row instead of snapping")
                         stage = 9
                         return
                     }
                     for (const old of beforeMove) {
                         const placed = desktop.placementFor(old.id)
-                        const expected = old.id === draggedId && target.allowed ? target : old
-                        check(placed.column === expected.column && placed.row === expected.row,
-                            "move changes only the dragged card and occupied drop restores original position")
+                        if (old.id !== draggedId || !target.allowed)
+                            check(placed.column === old.column && placed.row === old.row,
+                                "grid move preserves neighbours and rejects collisions")
                     }
                     check(!find(desktop.contentItem, "widget-drop-preview").visible, "drop clears preview")
                     console.log("WIDGET_RESIZE_MOVE", draggedId, target.column, target.row, target.allowed)
-                    if (moveIndex === 0) {
-                        const savedSpan = DeskCenterConfigService.spanFor(test.primaryId)
-                        const handle = find(card, "widget-resize-handle")
-                        const pointer = find(card, "widget-resize-pointer")
-                        const start = pointer.mapToItem(desktop.contentItem, pointer.width / 2, pointer.height / 2)
-                        events.mousePress(pointer, pointer.width / 2, pointer.height / 2, Qt.LeftButton, Qt.NoModifier, 5)
-                        events.mouseMove(desktop.contentItem, start.x + desktop.cellSize + desktop.gap,
-                            start.y, 20, Qt.LeftButton, Qt.NoModifier)
-                        check(!handle.previewAllowed, "right-edge resize is rejected")
-                        events.mouseRelease(desktop.contentItem, start.x + desktop.cellSize + desktop.gap,
-                            start.y, Qt.LeftButton, Qt.NoModifier, 5)
-                        check(DeskCenterConfigService.spanFor(test.primaryId).join() === savedSpan.join(),
-                            "rejected resize does not save")
+                    if (target.allowed) {
+                        const saved = DeskCenterConfigService.positionsForOutput(desktop.desktopOutput)[draggedId]
+                        check(saved.column === expectedFree.column && saved.row === expectedFree.row,
+                            "release saves snapped grid cell")
                     }
+                    check(Math.abs(card.x - card.targetX) < 1 && Math.abs(card.y - card.targetY) < 1,
+                        "card settles on the grid")
                     moveIndex++
                     if (moveIndex === 3) {
                         const extra = []

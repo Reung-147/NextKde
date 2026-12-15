@@ -3,6 +3,7 @@ import QtQuick
 import "../../../shared/qml/i18n"
 import qs.desktop.modules.common
 import qs.desktop.modules.dock
+import qs.desktop.modules.deskcenter
 
 // Reusable date/time cluster shared by the standalone top Bar and the
 // bottom unified Dock host. It owns no layer-shell geometry.
@@ -11,6 +12,17 @@ Item {
 
     implicitWidth: content.implicitWidth
     implicitHeight: content.implicitHeight
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: datePopup.showFor(root, "clock")
+    }
+
+    WidgetDetailsPopup {
+        id: datePopup
+        kind: "clock"
+    }
 
     SystemClock {
         id: clock

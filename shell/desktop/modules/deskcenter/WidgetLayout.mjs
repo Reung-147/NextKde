@@ -352,3 +352,24 @@ export function savedPositionsAfterMove(saved, placements, widgetId, column, row
     next[widgetId] = { column, row };
     return next;
 }
+
+// Free placement uses fractions of the available travel, not screen pixels.
+// Resizing a card/output projects it back inside the usable desktop without
+// overwriting the original preference. Legacy grid positions remain intact.
+export function freePosition(x, y, width, height, area) {
+    const travelX = Math.max(0, area.width - width);
+    const travelY = Math.max(0, area.height - height);
+    return {
+        x: travelX > 0 ? Math.max(0, Math.min(1, (x - area.x) / travelX)) : 0,
+        y: travelY > 0 ? Math.max(0, Math.min(1, (y - area.y) / travelY)) : 0
+    };
+}
+
+export function projectFreePosition(position, width, height, area) {
+    if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y))
+        return null;
+    return {
+        x: area.x + Math.max(0, Math.min(1, position.x)) * Math.max(0, area.width - width),
+        y: area.y + Math.max(0, Math.min(1, position.y)) * Math.max(0, area.height - height)
+    };
+}

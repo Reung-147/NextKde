@@ -28,3 +28,5 @@ WidgetConfiguration 1.0 WidgetConfiguration.qml
 WidgetPackageHost 1.0 WidgetPackageHost.qml
 WidgetPreviewHost 1.0 WidgetPreviewHost.qml
 singleton WidgetRegistry 1.0 WidgetRegistry.qml
+
+WidgetDetailsPopup 1.0 WidgetDetailsPopup.qml
