@@ -8,6 +8,10 @@ Konsole 等使用服务端窗口装饰的应用，由 `kos_decoration` 通过 KD
 
 总开关仍是 kos-settings 的 **KOS 窗口外观**；图标使用同一份 **始终显示/悬停显示** 偏好。旧 `window-buttons.json` 中的浮层位置、尺寸、背景、`showButtons` 或强制绘制规则不再控制原生装饰器按钮；这些规则保留供旧浮层应用使用。
 
+在 **窗口与动画 → 窗口按钮 → 窗口按钮应用名单** 中选择黑名单或白名单。默认沿用黑名单，仅对列出的应用隐藏回退浮层。两份名单分开保存，可从运行中的应用添加，也可手动输入区分大小写的窗口类名。
+
+白名单预置 Konsole、Dolphin、KOS 设置、Kate、KWrite 和 Ark，可全部删除。名单外的窗口不绘制 KOS 浮层，也不接管协作按钮。由 KOS 装饰器提供唯一一组按钮的窗口改用单色符号，保留原位置和操作。应用自己绘制的按钮和 GTK、Firefox 主题不受名单控制。
+
 Bridge 根据装饰器的 `_kos_native_decoration_controls` 能力标记退出按钮绘制和输入拦截，并清理旧取色缓存。未升级的装饰器没有该标记，仍可使用旧浮层，避免混合版本升级时丢失唯一的按钮。安装时同时更新 `kos_decoration` 和 `kos_bridge`，下次登录加载；不热替换正在运行的 KWin 插件。
 
 日历、天气、kos-settings 继续使用[协作式按钮](CooperativeWindowControls.zh-CN.md)，无需装饰器；Firefox 使用[浏览器自身按钮](FirefoxWindowButtons.zh-CN.md)；其他未适配的自绘标题栏应用保留浮层回退。

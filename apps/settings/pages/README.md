@@ -24,9 +24,9 @@ No registry, dependency container or second IPC protocol is introduced.
   existing WindowSettings object. Neither dependency is discovered from context
   properties inside extracted pages. The window appearance page also receives
   `bridge` for on-demand running-app discovery through `fgSchedRunningApps()`;
-  its per-app button exclusions use the actual KWin resource classes, carried
+  its independent button blocklist and allowlist use the actual KWin resource classes, carried
   separately from desktop entry IDs through `windowClasses`. Running apps remain
-  grouped by app ID and adding an app excludes each reported class. Desktop IDs
+  grouped by app ID and adding an app records each reported class in the active list. Desktop IDs
   still supply names and icons; they must never substitute for missing classes.
   Older Shell replies without classes leave the manual exact-class entry available.
   A separate refresh action

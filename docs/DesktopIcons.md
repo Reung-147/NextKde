@@ -186,49 +186,48 @@ In a VM, verify native Overview and desktop grid with Plasma-owned and Shell-own
 wallpapers, multiple outputs, Show Desktop, desktop close/move shortcuts, and widget
 glass before and after leaving Overview. Source/SDK checks do not establish visual acceptance.
 
-## Widget placement and resizing
+## Widget details, placement and resizing
 
-In desktop edit mode, drag a widget to a free grid rectangle or use its bottom-right
-handle to resize it. Ordinary cards stay within 1×1–2×2; the weather card can also
-open to 3×1 and 3×2; the grouped view uses its four readable spans from 2×2 to 3×3.
-The handle's ceiling and floor come from each widget's declared limits, so grabbing a
-card never snaps it to a smaller span than it already has. The drop preview distinguishes occupied
-cells from available cells. Moving a widget fixes the other visible cards in place.
-Widget spans and per-output positions are stored alongside the existing size/order
-preferences by `DeskCenterConfigService`; existing small/medium/large values remain valid.
-Packing reserves saved positions first, expands into available desktop columns, and
-projects conflicting or out-of-bounds positions onto the current output without
-rewriting the original coordinates. On short outputs it temporarily compacts cards.
-The desktop file area starts after the occupied widget columns. Widget expansion
-reserves at least one file/drop column, and more for current files up to the original
-four-widget-column layout capacity. Resize previews reject occupied/out-of-bounds
-rectangles instead of repacking neighbours. Moving a card only persists that card
-and previously unpositioned neighbours; other projected positions remain in memory
-for the current grid geometry and their original saved positions are retained.
+Widgets prefer their associated application. Weather, calendar, reminders and media retain
+package-owned launch actions. Official clock and system cards open `org.kde.kclock` and
+`org.kde.plasma-systemmonitor` when installed. Resolve entries through `AppPresentationService`
+at click time and launch through `AppActionService`; never cache DesktopEntry objects.
+Clock/system cards without an installed application, and activity cards, use
+`WidgetDetailsPopup.qml`. The Bar date always opens the time and calendar panel.
 
-`WidgetLayout.mjs` owns packing, snapping and collision checks. `WidgetResizeHandle.qml`
-previews spans and commits only on release; resizing and moving are mutually exclusive.
-Dragging updates the card's `x/y` directly, with position animations disabled until
-release. The card is also the native glass anchor: a `Translate` alone does not
-trigger `SurfaceShape` geometry sync. Drop snapping reads these coordinates without
-adding the drag offset again; release animates to the accepted or original cell.
-The Repeater uses a `ListModel` reconciled by widget ID. Position/size snapshots
-update layout data without replacing delegates; visibility and order changes only
-remove, insert or move the affected rows. This keeps the clock face and other
-widget content alive when another widget is moved.
-The clock animates a shared page-selection fraction for its face and countdown,
-then derives each page's position from the current height. Height changes alone
-must keep the hidden countdown below the face rather than replaying a slide.
-In edit mode, the clock's Analog/Digital control switches its face without replacing
-the countdown. `DeskCenterConfigService` persists the choice as `analog` or `digital`;
-missing or invalid values use analog. Both faces use the shared clock and appearance
-tokens, with digital retaining the regular rounded card and analog using the flower outline.
-`kos-deskcenter.widget-layout` covers geometry and migration-compatible sizes;
-`kos-ui.widget-resize` exercises pointer input, glass-anchor geometry after the lift
-animation finishes, retained card/clock instances across layout saves and reorder,
-and persistence across a Shell restart.
-Run both in a VM/CI with the required graphical environment; live screenshots remain
-part of VM review.
+Details reuse Control Center's `PersistentPanelWindow`, `PopupMotion` and `ControlCenterGlass`.
+Each desktop window shares one detail surface. Keep its window and content instantiated;
+when closed, disable input, hide content and suspend snapshot bindings. Reopening does not
+remap the surface or rebuild the body. Use the Top layer, not Overlay or a grabbing
+PopupWindow. Outside presses, Escape, active-window changes, context menus and locking dismiss
+it. A transparent outside-press surface subtracts the panel rectangle from its input region;
+the existing global pointer channel also dismisses it without relying on layer-shell popup grabs.
+There is no close button or scrollbar. Clock shows a month calendar, system shows metrics,
+and activity shows 14 days and up to twelve application rows with wheel scrolling.
+
+Drag in normal or edit mode to snap onto a ten-column grid spanning the usable output.
+The height available below the Bar determines the number of rows. Reserve the resting
+height of a bottom Dock or the width of a side Dock, including the floating edge margin
+and inner clearance. Smart hiding keeps the same reservation so a reveal cannot cover widgets. The drop preview indicates validity. Colliding with another widget restores
+the original position, and moving a card preserves its neighbours. Resize handles still use
+package-declared discrete spans in edit mode. The file field retains at most the original four
+reserved widget columns; a widget moved right may cover file icons. Move it away to access
+them; file positions are not rewritten.
+
+Persist grid positions per output/instance in `deskcenter-widgets.ini`'s `positionsJson`.
+The previous revision's optional `freePositionsJson` is read for compatibility: project its
+fractions, then snap to cells and resolve collisions with the existing packer. A subsequent
+move or resize clears that instance's legacy free coordinate. Smaller outputs project saved
+positions without overwriting other cards' preferences for their original output geometry.
+
+Dragging updates card x/y directly to keep native glass geometry synchronized; release uses
+the existing position spring. The keyed instance model retains live widgets across moves.
+`kos-ui.widget-resize` covers full-output placement, collision rejection, neighbour retention,
+glass anchors and restart persistence. `kos-ui.widget-details` covers details, month navigation,
+unavailable data, outside-pointer dismissal, retained window/content lifetime, Bar time and
+lock dismissal. Synthetic input does not establish screenshot-tool stacking, real keyboard
+focus or material appearance. Lifecycle reuse is the performance improvement; no fixed
+latency across GPUs is claimed.
 
 ## Spacing geometry
 

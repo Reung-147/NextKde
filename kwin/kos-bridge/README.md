@@ -217,6 +217,14 @@ adjustment at once).
 
 ### window-buttons.json
 
+The top-level `buttonListMode` defaults to `"blocklist"` (existing
+`apps.*.showButtons` behavior). In `"allowlist"` mode, `buttonAllowlist` is a
+case-sensitive array of exact window classes or space-separated class tokens.
+Missing lists use the [initial selection](../../docs/NativeWindowDecoration.md).
+An empty array permits none. App-level `showButtons` is ignored in this mode.
+The list limits eligibility after rule resolution, so forced overlays cannot
+bypass it. It also gates cooperative offers and native traffic-light styling.
+
 ```json
 {
     "default": {

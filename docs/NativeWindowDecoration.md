@@ -17,6 +17,17 @@ is read from the same configuration as other KOS controls. Legacy overlay
 geometry, tint, showButtons and forced-paint rules do not override native
 controls. Their saved values remain available for fallback CSD applications.
 
+Under **Window buttons → Window button app list**, select Blocklist or Allowlist.
+The default blocklist hides fallback overlays for listed applications. The lists
+are stored separately. Add a running application or enter its case-sensitive
+window class manually.
+
+The allowlist starts with Konsole, Dolphin, KOS Settings, Kate, KWrite and Ark.
+You can remove all entries. Unlisted windows receive no overlay or cooperative
+takeover. Where the KOS decoration supplies the only controls, it uses monochrome
+symbols in the same positions with the same actions. Client-drawn controls and
+GTK or Firefox themes are independent of these lists.
+
 Bridge recognizes `_kos_native_decoration_controls`, drops old hit regions and
 tint timers and skips the overlay even with an `always` override. Old decorations
 without this capability retain the fallback so mixed-version upgrades do not

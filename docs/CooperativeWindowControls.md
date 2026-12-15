@@ -46,7 +46,7 @@ The portable nextkdeAppDemo contract lives in that repository's `docs/WindowCont
 
 Run builds and tests only in a VM. The [nested compositor test](../tests/cooperative-controls/README.md) uses Breeze and checks independent surfaces, geometry changes, shared settings, fallback, transparent rendering and absence of sampling caches. Optional X11 backend input tests exercise maximize, minimize and close.
 
-Legacy overlay `showButtons: false` does not reject an explicit cooperative request. The common appearance switch and protocol negotiation determine ownership.
+Legacy overlay `showButtons: false` does not reject an explicit cooperative request. The common appearance switch and protocol negotiation determine ownership. In allowlist mode, unlisted clients retain their own controls. Changes use the same configure and acknowledgement sequence.
 
 Deploy the updated `Kos/SurfaceShape` module to both system and Shell import
 locations. A launcher with `QML2_IMPORT_PATH=~/.config/quickshell/kos` loads that

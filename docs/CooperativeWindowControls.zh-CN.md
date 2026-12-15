@@ -67,7 +67,7 @@ nextkdeAppDemo 的可移植规范由其 `docs/WindowControls.zh-CN.md` 维护。
 
 只在虚拟机运行构建、测试和图形会话。`tests/cooperative-controls/run-vm.py` 启动独立嵌套 KWin，使用 Breeze 验证无需 KOS 装饰器，并检查两个窗口的独立布局、动态布局、总开关、全屏和透明度回退，以及无背景/无取色缓存。可用 `--outer-x11` 向测试嵌套窗口发送 X11 按钮事件以验证动作。参数和环境示例见 [测试说明](../tests/cooperative-controls/README.md)。
 
-旧浮层配置中的 `showButtons: false` 不会拒绝应用显式声明的协作按钮；是否接管由共用总开关和协议协商决定。
+旧浮层配置中的 `showButtons: false` 不会拒绝应用显式声明的协作按钮；是否接管由共用总开关和协议协商决定。白名单模式下，名单外的应用保留自绘按钮。切换模式或修改名单时沿用同一套配置和确认流程。
 
 部署时须同时更新系统与 Shell 配置中的 `Kos/SurfaceShape` 模块。若启动环境的
 `QML2_IMPORT_PATH` 指向 `~/.config/quickshell/kos`，该目录的模块会优先于系统版本。
