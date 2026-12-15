@@ -8,8 +8,8 @@
 // send an icon name instead of `desktop-entry`. The window search therefore
 // accepts any evidence the notification carries and matches it against every
 // tracked window, so the click raises the right app before its default action
-// runs. Some senders implement that action as "open another window"; running
-// it after focus is a known trade-off of letting every app act for itself.
+// runs. For senders whose action creates a second instance, a confirmed
+// focus handoff can complete the click on its own.
 
 function token(value) {
     return String(value ?? "")
@@ -73,36 +73,84 @@ export function identityCandidates(notification) {
     return values;
 }
 
-function matchTier(window, notification, idCandidates, appNameToken) {
+// Only opening a notification implies a focus request. Reply, dismiss,
+// mark-as-read and other application commands remain independent.
+export function opensWindow(action) {
+    if (!action)
+        return true;
+    const key = token(action.identifier);
+    return ["default", "view", "open"].includes(key)
+        || ["view", "open", "查看", "打开"].includes(token(action.text));
+}
+
+// The local ChatGPT Community package advertises a different desktop ID
+// from the name used by its notification and tray item.
+function senderIds(notification, resolvedDesktopId) {
+    const ids = [notification?.desktopEntry, notification?.hints?.["desktop-entry"],
+        notification?.hints?.desktopEntry, resolvedDesktopId].map(token).filter(Boolean);
+    const name = token(notification?.appName);
+    if (["chatgpt", "chatgpt community"].includes(name)
+            && ids.every(id => ["chatgpt", "codex-desktop"].includes(id)))
+        ids.push("codex-desktop");
+    return ids;
+}
+
+export function uniqueTrayItem(items, notification, resolvedDesktopId, friendlyName) {
+    const ids = senderIds(notification, resolvedDesktopId);
+    const names = new Set([...ids, token(notification?.appName)]);
+    if (ids.includes("codex-desktop"))
+        names.add("chatgpt");
+    names.delete("");
+    const matches = Array.from(items || []).filter(item => item && !item.onlyMenu
+        && typeof item.activate === "function"
+        && [item.id, friendlyName(item)].some(value => {
+            const key = token(value);
+            return names.has(key) && !/^chrome[_-]status[_-]icon/.test(key);
+        }));
+    return matches.length === 1 ? matches[0] : null;
+}
+
+// QQ's View action can start another instance even after focus. Keep
+// document links and other senders' in-app navigation under their control.
+export function preferExistingWindow(notification, action) {
+    const id = token(notification?.desktopEntry || notification?.hints?.["desktop-entry"] || notification?.hints?.desktopEntry);
+    if (id ? !["qq", "linuxqq", "com.qq.qq"].includes(id) : token(notification?.appName) !== "qq")
+        return false;
+    if (!action)
+        return true;
+    return opensWindow(action);
+}
+
+function matchTier(window, desktopIds, icon, appNameToken) {
     const ids = [token(window?.desktopId), token(window?.rawAppId)].filter(Boolean);
-    if (ids.some(id => idCandidates.indexOf(id) >= 0))
+    if (ids.some(id => desktopIds.includes(id)))
         return 3;
+    if (icon && ids.includes(icon))
+        return 2;
     if (appNameToken) {
         if (token(window?.name) === appNameToken)
-            return 2;
+            return 1;
         if (ids.indexOf(appNameToken) >= 0)
-            return 2;
+            return 1;
     }
     return 0;
 }
 
 // Best running window for the notification, or "" when nothing matches.
-export function matchWindow(windows, notification) {
+export function matchWindow(windows, notification, resolvedDesktopId = "") {
     if (!windows || windows.length === 0)
         return "";
-    const idCandidates = identityCandidates(notification)
-        .filter(value => token(value) !== token(notification?.appName))
-        .map(token)
-        .filter(Boolean);
+    const desktopIds = senderIds(notification, resolvedDesktopId);
+    const icon = token(iconName(notification?.appIcon));
     const appNameToken = token(notification?.appName);
     let best = null;
     for (const window of windows) {
-        const tier = matchTier(window, notification, idCandidates, appNameToken);
+        const tier = matchTier(window, desktopIds, icon, appNameToken);
         if (tier <= 0)
             continue;
-        // Inside a tier, a window that is already on screen is what the click
-        // asks to raise; restoring a minimized twin instead would cover it.
-        const score = tier * 10 + (window?.minimized === true ? 0 : 1);
+        // A requesting window wins over an unrelated visible sibling.
+        const score = tier * 10 + (window.urgent ? 4 : 0) + (window.focused ? 2 : 0)
+            + (window.minimized === true ? 0 : 1);
         if (!best || score > best.score)
             best = { window, score };
     }
@@ -110,7 +158,7 @@ export function matchWindow(windows, notification) {
 }
 
 export function planClick(notification, windows, resolvedDesktopId = "") {
-    const windowId = matchWindow(windows, notification);
+    const windowId = matchWindow(windows, notification, resolvedDesktopId);
     if (windowId)
         return { kind: "activate", desktopId: resolvedDesktopId, windowId };
     // Only the caller's live DesktopEntry lookup authorizes a launch. An

@@ -137,6 +137,155 @@ TestCase {
         verify(results[0].success)
     }
 
+    function qqNotice() {
+        return { appName: "QQ", desktopEntry: "qq.desktop", actions: [
+            { identifier: "default", text: "View", invoke: function() { ++test.defaults } },
+            { identifier: "0", text: "查看", invoke: function() { ++test.defaults } }
+        ] }
+    }
+    function qqWindow(active) {
+        const item = record(active, !active)
+        item.identity = { desktopId: "qq.desktop", rawAppId: "QQ", name: "QQ" }
+        return item
+    }
+    function test_qq_view_restores_without_second_action() {
+        controller.notification = qqNotice()
+        windows.publish([qqWindow(false)])
+        controller.open(controller.notification.actions[1])
+        controller.open(controller.notification.actions[1])
+        compare(windows.requests.length, 1)
+        verify(windows.requests[0].options.forceAnim)
+        windows.publish([qqWindow(true)])
+        compare(defaults, 0)
+        compare(launchBackend.requests, 0)
+        verify(results[0].success)
+    }
+    function test_qq_body_and_default_reuse_focused_window() {
+        controller.notification = qqNotice()
+        windows.publish([qqWindow(true)])
+        controller.open()
+        controller.open(controller.notification.actions[0])
+        compare(defaults, 0)
+        compare(windows.requests.length, 0)
+        compare(results.length, 2)
+    }
+    function test_qq_view_without_window_dispatches_selected_action() {
+        controller.notification = qqNotice()
+        let views = 0
+        controller.open({ identifier: "view", invoke: function() { ++views } })
+        compare(views, 1)
+        compare(defaults, 0)
+        compare(launchBackend.requests, 0)
+    }
+    function test_qq_other_actions_still_dispatch() {
+        controller.notification = qqNotice()
+        windows.publish([qqWindow(false)])
+        let replies = 0
+        controller.open({ identifier: "reply", invoke: function() { ++replies } })
+        compare(replies, 1)
+        compare(windows.requests.length, 0)
+    }
+    function test_qq_rejected_focus_does_not_start_another_instance() {
+        controller.notification = qqNotice()
+        windows.publish([qqWindow(false)])
+        windows.accept = false
+        controller.open(controller.notification.actions[1])
+        compare(defaults, 0)
+        verify(!results[0].success)
+    }
+
+    function test_chatgpt_view_raises_before_specific_action() {
+        let views = 0
+        const source = notice(true)
+        source.appName = "ChatGPT"
+        source.desktopEntry = ""
+        source.actions.push({ identifier: "0", text: "View", invoke: function() { ++views } })
+        controller.notification = source
+        const chat = record(false, true)
+        chat.identity = { desktopId: "codex-desktop.desktop", name: "ChatGPT Community" }
+        windows.publish([chat])
+        controller.open(source.actions[1])
+        compare(windows.requests.length, 1)
+        verify(windows.requests[0].options.forceAnim)
+        compare(views, 0)
+        chat.toplevel.minimized = false
+        chat.toplevel.focusConfirmed = true
+        windows.publish([chat])
+        compare(views, 1)
+        compare(defaults, 0)
+        compare(launchBackend.requests, 0)
+    }
+    function test_background_open_never_toggles_tray() {
+        let toggles = 0
+        controller.restoreService = { cancel() {}, restoreTray() { ++toggles; return true } }
+        controller.notification = notice(true)
+        windows.publish([record(false, false)])
+        controller.open(controller.notification.actions[0])
+        compare(windows.requests.length, 1)
+        verify(!windows.requests[0].options.forceAnim)
+        windows.publish([record(true, false)])
+        compare(defaults, 1)
+        compare(toggles, 0)
+    }
+    function test_hidden_tray_restores_without_duplicate_launch() {
+        const watcher = createTemporaryObject(factory, test)
+        controller.restoreService = {
+            cancel() { watcher.cancel() },
+            restoreTray(source, id) { watcher.watchRestore(source, id); return true }
+        }
+        controller.notification = notice(true)
+        controller.open()
+        controller.notification = null
+        compare(defaults, 0)
+        compare(launchBackend.requests, 0)
+        const other = record(false, false)
+        other.identity = { desktopId: "other" }
+        windows.publish([other])
+        compare(windows.requests.length, 0)
+        windows.publish([record(false, false)])
+        compare(windows.requests.length, 1)
+        windows.publish([record(true, false)])
+        verify(!watcher.busy)
+        compare(defaults, 0)
+    }
+    function test_action_can_remove_banner_before_window_maps() {
+        const watcher = createTemporaryObject(factory, test)
+        controller.restoreService = {
+            cancel() { watcher.cancel() }, restoreTray() { return false },
+            watchRestore(source, id) { watcher.watchRestore(source, id) }
+        }
+        const source = notice(true)
+        source.actions[0].invoke = function() { controller.notification = null }
+        controller.notification = source
+        controller.open()
+        compare(launchBackend.requests, 0)
+        verify(watcher.busy)
+        windows.publish([record(false, true)])
+        compare(windows.requests.length, 1)
+        windows.publish([record(true, false)])
+        verify(!watcher.busy)
+    }
+    function test_failed_action_cancels_pending_restore() {
+        const watcher = createTemporaryObject(factory, test)
+        controller.restoreService = {
+            cancel() { watcher.cancel() }, restoreTray() { return false },
+            watchRestore(source, id) { watcher.watchRestore(source, id) }
+        }
+        const source = notice(true)
+        source.actions[0].invoke = function() { throw new Error("gone") }
+        controller.notification = source
+        controller.open()
+        verify(!watcher.busy)
+        windows.publish([record(false, false)])
+        compare(windows.requests.length, 0)
+    }
+    function test_late_window_does_not_steal_focus() {
+        controller.watchRestore(notice(false), "installed")
+        tryCompare(controller, "busy", false, 1000)
+        windows.publish([record(false, false)])
+        compare(windows.requests.length, 0)
+    }
+
     function test_foreign_provider_confirms_activated_state() {
         const foreign = record(false, false)
         foreign.provider = "foreign"

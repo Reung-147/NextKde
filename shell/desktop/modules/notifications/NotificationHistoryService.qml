@@ -81,21 +81,15 @@ QtObject {
         return n
     }
 
-    // Invoke a stored action on the live object. Returns false when the
-    // object is gone (the app replaced or closed it) or the action no
-    // longer exists; callers fall back to relaunching the app.
-    function invokeAction(notifId, actionIdentifier) {
-        const n = liveNotification(notifId)
-        if (!n)
-            return false
-        const actions = n.actions || []
+    // Resolve at click time. The opener decides whether to invoke the
+    // action or raise an existing window, without retaining a stale action.
+    function actionFor(notification, identifier) {
+        const actions = notification?.actions || []
         for (let i = 0; i < actions.length; ++i) {
-            if (String(actions[i].identifier || "") === String(actionIdentifier)) {
-                actions[i].invoke()
-                return true
-            }
+            if (String(actions[i].identifier || "") === String(identifier))
+                return actions[i]
         }
-        return false
+        return null
     }
 
     function push(snapshot) {

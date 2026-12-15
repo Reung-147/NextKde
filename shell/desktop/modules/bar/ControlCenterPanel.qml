@@ -211,6 +211,7 @@ PersistentPanelWindow {
             : panel.dockEdge === "left" ? Item.Left : panel.dockEdge === "right" ? Item.Right : Item.Bottom
     }
     NotificationHistoryPane {
+        onSenderOpened: panel.close()
         id: notificationHistory
         showEmptyState: false
         pointerEffects: AppearanceConfigService.pointerEffectsFor("controlCenter")

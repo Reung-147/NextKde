@@ -1,9 +1,41 @@
 import assert from "node:assert/strict";
-import { desktopIdOf, identityCandidates, launchableEntryId, matchWindow, planClick } from "./NotificationActivation.mjs";
+import { opensWindow, uniqueTrayItem, preferExistingWindow, desktopIdOf, identityCandidates, launchableEntryId, matchWindow, planClick } from "./NotificationActivation.mjs";
 
 const window = (windowId, fields = {}) => Object.assign({
     windowId, desktopId: "", rawAppId: "", name: "", title: "", minimized: false
 }, fields);
+
+const chat = { appName: "ChatGPT" };
+assert.equal(matchWindow([window("chat", { desktopId: "codex-desktop.desktop",
+    name: "ChatGPT Community", minimized: true })], chat), "chat");
+assert.equal(matchWindow([window("chat", { desktopId: "codex-desktop.desktop" })],
+    { ...chat, desktopEntry: "browser" }), "");
+assert.equal(matchWindow([window("visible", { desktopId: "mail" }),
+    window("urgent", { desktopId: "mail", minimized: true, urgent: true })],
+    { desktopEntry: "mail" }), "urgent");
+assert.equal(opensWindow({ identifier: "0", text: "打开" }), true);
+assert.equal(opensWindow({ identifier: "open" }), true);
+assert.equal(opensWindow({ identifier: "mark-read" }), false);
+const tray = { id: "chrome_status_icon_1", label: "ChatGPT", activate() {} };
+const trayMatch = items => uniqueTrayItem(items, chat, "", item => item.label);
+assert.equal(trayMatch([{ ...tray, label: "QQ" }, tray]), tray);
+assert.equal(trayMatch([tray, { ...tray }]), null);
+assert.equal(trayMatch([{ ...tray, onlyMenu: true }]), null);
+assert.equal(trayMatch([{ ...tray, label: "ChatGPT Plus" }]), null);
+
+assert.equal(preferExistingWindow({ appName: "QQ" }, { identifier: "0", text: "View" }), true);
+assert.equal(preferExistingWindow({ appName: "QQ音乐" }, { identifier: "view" }), false);
+assert.equal(preferExistingWindow({ desktopEntry: "browser", appName: "QQ" }, { identifier: "default" }), false);
+assert.equal(preferExistingWindow({ desktopEntry: "qq.desktop" }, { identifier: "reply" }), false);
+
+// A resolved desktop entry can match even when the sender only supplies an alias.
+assert.equal(planClick({ appName: "Chat" }, [
+    window("running", { desktopId: "qq.desktop" })
+], "qq").windowId, "running");
+assert.equal(matchWindow([
+    window("icon", { desktopId: "other" }),
+    window("chat", { desktopId: "qq", minimized: true })
+], { desktopEntry: "qq", appName: "QQ", appIcon: "other" }), "chat");
 
 // ── identity evidence ──
 assert.equal(desktopIdOf({ desktopEntry: "org.kde.dolphin.desktop" }), "org.kde.dolphin");

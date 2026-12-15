@@ -10,6 +10,12 @@ Scope {
     property int phase: 0
     property bool failed: false
 
+    // The persistent panel stays mapped. Closing must hide its content
+    // and release input after the reveal animation reaches zero.
+    readonly property bool historyClosed: !history.motionState.mapped && history.revealProgress === 0
+        && !history.interactive && !history.contentItem.visible && !history.contentItem.enabled
+        && history.mask !== null
+
     function check(condition, message) {
         if (!condition) {
             failed = true
@@ -73,20 +79,20 @@ Scope {
             } else if (test.phase === 2 && history.revealProgress === 1) {
                 history.close()
                 test.phase = 3
-            } else if (test.phase === 3 && !history.visible) {
+            } else if (test.phase === 3 && test.historyClosed) {
                 test.check(blur === null, "blur retired on hide")
                 test.phase = 4
                 regularSettle.start()
             } else if (test.phase === 5 && history.revealProgress === 1 && pane.emptyStateReady) {
                 history.close()
                 test.phase = 6
-            } else if (test.phase === 6 && !history.visible) {
+            } else if (test.phase === 6 && test.historyClosed) {
                 test.phase = 7
                 settle.start()
             }
         }
     }
-    // Observe KWin's popup fade after the client has unmapped its surface.
+    // Observe the compositor after the persistent panel has hidden its content.
     // Do this before reopening as well, so a new popup cannot cover the flash.
     Timer {
         id: regularSettle

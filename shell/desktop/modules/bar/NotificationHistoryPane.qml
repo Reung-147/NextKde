@@ -77,19 +77,27 @@ Item {
         else delete next[key]
         detailStates = next
     }
-    // History rows hold no live state of their own: an action click invokes
-    // through the live registry, and when the object is gone -- the app
-    // replaced or closed it -- the action degrades to opening the app, the
-    // same fallback macOS shows for dead notifications.
-    function invokeHistoryAction(painted, identifier) {
-        if (NotificationHistoryService.invokeAction(painted.notifId, identifier))
-            return
-        // A background service's own NoDisplay entry is not an app to open:
-        // launching it would only start a second copy of the daemon.
-        const desktopId = Activation.launchableEntryId(
-            AppPresentationService.entryFor(painted.desktopEntry))
-        if (desktopId)
-            DockModelService.launchApp(desktopId, function() {}, function() { return true })
+    signal senderOpened()
+    NotificationOpenController {
+        id: historyOpener
+        property bool opening: false
+        onFinished: (source, success) => { if (success && opening) pane.senderOpened() }
+        restoreService: NotificationRestoreService
+        windowService: WindowService
+        launcher: DockModelService
+        // Dead history entries may only launch their recorded desktop entry.
+        lookupEntry: function(hint) {
+            return hint === notification?.desktopEntry ? AppPresentationService.entryFor(hint) : null
+        }
+    }
+    function invokeHistoryAction(painted, identifier = null) {
+        const live = NotificationHistoryService.liveNotification(painted.notifId)
+        const action = identifier === null ? null : NotificationHistoryService.actionFor(live, identifier)
+        // A vanished action must not invoke an unrelated live default.
+        historyOpener.notification = live && (identifier === null || action) ? live : painted
+        if (historyOpener.busy) return
+        historyOpener.opening = Activation.opensWindow(action)
+        historyOpener.open(action)
     }
     property bool modelReady: false
     ListModel { id: displayedRows }
@@ -370,6 +378,7 @@ Item {
                     notifId: cell.painted.notifId; actionsJson: cell.painted.actionsJson
                     detailsExpanded: pane.detailStates[cell.painted.key] === true
                     onDetailsRequested: value => pane.setDetails(cell.painted.key, value)
+                    onOpenRequested: pane.invokeHistoryAction(cell.painted)
                     onActionActivated: identifier => pane.invokeHistoryAction(cell.painted, identifier)
                     clockNow: pane.clockNow
                     showPreview: NotificationPolicyService.showPreview

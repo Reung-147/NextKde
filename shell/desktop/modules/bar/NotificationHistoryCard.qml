@@ -80,11 +80,12 @@ Item {
     }
     clip: true
     enabled: interactive && !leaving
-    activeFocusOnTab: canExpand && backdropVisible
+    activeFocusOnTab: backdropVisible
     Accessible.role: Accessible.Button
     Accessible.name: appName + (showPreview ? I18n.tr(", %1").arg(summary) : I18n.tr(", notification received"))
-    Accessible.description: canExpand ? (detailsExpanded ? I18n.tr("collapse details") : I18n.tr("expand details")) : ""
-    Keys.onReturnPressed: if (canExpand) detailsRequested(!detailsExpanded)
+    Accessible.description: I18n.tr("Open")
+    Keys.onReturnPressed: openRequested()
+    signal openRequested()
     Keys.onSpacePressed: if (canExpand) detailsRequested(!detailsExpanded)
     signal removeRequested(int key)
     signal detailsRequested(bool expanded)
@@ -162,7 +163,7 @@ Item {
         border.color: card.ink
     }
     HoverHandler { id: hover }
-    // Taps expand the details; horizontal drags swipe the card away. One
+    // Taps open the sender; horizontal drags swipe the card away. One
     // area for both, declared under the close button and the action rows so
     // they keep their own presses. It holds on to the pointer only once a
     // swipe has started -- before that, a vertical drag still scrolls the list.
@@ -171,7 +172,7 @@ Item {
         objectName: "notification-history-swipe-area"
         anchors.fill: parent
         cursorShape: card.swiping ? Qt.ClosedHandCursor
-            : card.canExpand ? Qt.PointingHandCursor : Qt.ArrowCursor
+            : Qt.PointingHandCursor
         preventStealing: card.swiping
         // Scene coordinates: the area moves with the card it drags.
         property real pressX: 0
@@ -224,13 +225,9 @@ Item {
                 card.settleBack()
         }
         onClicked: mouse => {
-            if (moved || !card.canExpand)
-                return
-            // The close button's corner and the action rows answer for
-            // themselves; everywhere else a tap toggles the details.
-            if ((mouse.x < card.width - 46 || mouse.y > 38)
+            if (!moved && (mouse.x < card.width - 46 || mouse.y > 38)
                     && mouse.y < (actionRows.visible ? actionRows.y - 6 : Infinity))
-                card.detailsRequested(!card.detailsExpanded)
+                card.openRequested()
         }
     }
     Rectangle { x: 16; y: 12; width: 22; height: 22; radius: 7; color: card.ink; opacity: 0.08 }
@@ -298,7 +295,7 @@ Item {
     // Column positioner -- invisible children still take layout space).
     // Same NotificationActionRow the banner's expanded list uses; this card
     // answers activated by bubbling the identifier to the pane, which
-    // invokes through the live registry and relaunches the app on a miss.
+    // resolves the live action and raises the sender when appropriate.
     Column {
         id: actionRows
         visible: card.detailsExpanded && card.parsedActions.length > 0
@@ -335,12 +332,19 @@ Item {
         }
         onClicked: card.removeRequested(card.historyKey)
     }
-    BundledIcon {
-        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 14; bottomMargin: 7 }
+    AbstractButton {
+        id: detailsButton
+        objectName: "notification-details-button"
+        anchors { right: parent.right; bottom: parent.bottom }
+        width: 38; height: 24
         visible: card.canExpand
-        name: card.detailsExpanded ? "notification.details.collapse" : "notification.details.expand"
-        color: card.ink
-        opacity: 0.4
-        size: 10
+        Accessible.name: card.detailsExpanded ? I18n.tr("collapse details") : I18n.tr("expand details")
+        contentItem: BundledIcon {
+            name: card.detailsExpanded ? "notification.details.collapse" : "notification.details.expand"
+            color: card.ink
+            opacity: detailsButton.hovered || detailsButton.activeFocus ? 0.85 : 0.4
+            size: 10
+        }
+        onClicked: card.detailsRequested(!card.detailsExpanded)
     }
 }

@@ -1,10 +1,12 @@
 import QtQuick
 import Quickshell
 import qs.desktop.modules.bar
+import qs.desktop.modules.dock
 import qs.desktop.modules.notifications
 Scope {
     id: test
     property int stage: 0
+    property int opened: 0
     property var survivingCard: null
     function assert(value, message) { if (!value) throw new Error(message) }
     function find(item, name) {
@@ -12,19 +14,44 @@ Scope {
         for (const child of item.children || []) { const result = find(child, name); if (result) return result }
         return null
     }
+    function checkHistoryActions() {
+        const window = { windowId: "chat", identity: { desktopId: "qq.desktop" },
+            provider: "kwin", toplevel: { focusConfirmed: true, minimized: false } }
+        WindowService.records = [window]
+        WindowService._recordsById = { chat: window }
+        let invoked = ""
+        const notice = { id: 101, appName: "QQ", desktopEntry: "qq", dismiss: function() {},
+            actions: [{ identifier: "0", text: "查看", invoke: function() { invoked += "view" } },
+                      { identifier: "reply", invoke: function() { invoked += "reply" } }] }
+        NotificationHistoryService.registerLive(notice)
+        const row = { notifId: notice.id, appName: notice.appName, desktopEntry: notice.desktopEntry }
+        pane.invokeHistoryAction(row)
+        pane.invokeHistoryAction(row, "0")
+        assert(test.opened === 2, "body and View both open the sender")
+        assert(invoked === "", "QQ View must not open a second window")
+        pane.invokeHistoryAction(row, "reply")
+        assert(test.opened === 2, "reply does not close the panel")
+        assert(invoked === "reply", "other actions must reach the live sender")
+        NotificationHistoryService.unregisterLive(notice.id)
+        pane.invokeHistoryAction(row, "0")
+        assert(invoked === "reply", "a retired action cannot be dispatched")
+        WindowService.records = []
+        WindowService._recordsById = ({})
+    }
     function push(id) {
         NotificationHistoryService.push({notifId:id, appName:"邮件", desktopEntry:"org.test.mail", appIcon:"",
             summary:"消息 " + id, body:id >= 49 && id < 100 ? "这是一条较长的消息，用于检查卡片内展开时的文本裁切和玻璃边界。".repeat(12) : "用于检查通知列表滚动和删除时的新消息。", timestamp:Date.now(), urgency:1})
     }
     FloatingWindow {
         visible:true; implicitWidth:336; implicitHeight:340
-        NotificationHistoryPane { id:pane; x:20; y:20; width:296; height:300 }
+        NotificationHistoryPane { id:pane; onSenderOpened: test.opened++; x:20; y:20; width:296; height:300 }
     }
     Timer {
         running:true; repeat:true; interval:340
         onTriggered: {
             const list = test.find(pane, "notification-history-list")
             if (test.stage === 0) {
+                test.checkHistoryActions()
                 for (let i=0; i<50; i++) test.push(i+1)
             } else if (test.stage === 1) {
                 test.assert(!pane.expanded && list.count === 3 && pane.displayedMessageCount === 3, "preview has exactly three independent rows, without hidden blank history")
@@ -39,7 +66,7 @@ Scope {
                 test.assert(list.contentHeight > list.height, "expanded deck is scrollable")
                 test.assert(list.itemAtIndex(0).cardItem === test.survivingCard, "expansion preserves the surviving card instance")
                 test.assert(list.itemAtIndex(0).cardItem.canExpand, "long message can expand inside its card")
-                list.itemAtIndex(0).cardItem.detailsRequested(true)
+                test.find(list.itemAtIndex(0).cardItem, "notification-details-button").clicked()
             } else if (test.stage === 3) {
                 test.assert(list.itemAtIndex(0).cardItem.height > 112 && list.itemAtIndex(0).cardItem.clip, "expanded text remains clipped by its animated card")
                 list.flick(0, -1200)

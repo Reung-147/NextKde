@@ -105,7 +105,7 @@ Scope {
                     assert(item.source === themed("nextkde-test-themed"), "Expected theme source: " + name + " " + item.source)
                 if (name === "themed-brand") assert(item.source === themed("kos-calendar"), "Bundled brand masked theme")
                 if (name === "path" || name === "broken-theme" || name === "custom-desktop")
-                    assert(item.source === AppPresentationService.iconSource(test.customPath), "Custom fallback lost: " + name)
+                    assert(item.source === AppPresentationService.iconSource(test.customPath), "Custom fallback lost: " + name + " " + JSON.stringify(item.candidates) + " got " + item.source)
                 if (name === "url") assert(item.source === AppPresentationService.iconSource("file://" + test.customPath), "File URL fallback lost")
                 if (name === "content" || name === "custom-data") assert(item.source === AppPresentationService.iconSource(test.contentUrl), "Content image replaced by app identity")
                 if (name === "content-path") assert(item.source === "file://" + Quickshell.env("KOS_ICON_THEMED_PATH"), "Content basename must not be themed")

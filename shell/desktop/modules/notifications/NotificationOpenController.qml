@@ -9,6 +9,7 @@ QtObject {
     required property var launcher
     required property var lookupEntry
     property var notification: null
+    property var restoreService: null
     property int activationTimeout: 3000
     property int launchTimeout: 15000
     readonly property bool busy: _phase !== ""
@@ -47,23 +48,36 @@ QtObject {
         finished(source, success)
     }
 
+    function _selectedAction() {
+        const key = _operation?.actionId
+        if (key === undefined)
+            return Activation.defaultAction(notification)
+        const actions = notification?.actions || []
+        for (let i = 0; i < actions.length; ++i) {
+            if (actions[i].identifier === key)
+                return actions[i]
+        }
+        return null
+    }
+
     function _fallback() {
-        _dispatchDefault(Activation.defaultAction(notification))
+        if (_operation?.focusOnly)
+            _finish(false)
+        else
+            _dispatchAction(_selectedAction())
     }
 
     function _finishFocused() {
-        // Once the sender's window is confirmed focused, let the notification
-        // act for itself: the app can navigate inside the window it now owns
-        // instead of being asked to open one. Notifications without a default
-        // action simply complete with the focus handoff.
-        const action = Activation.defaultAction(notification)
-        if (action)
-            _dispatchDefault(action)
+        // Resolve the selected action again after focus. Never substitute
+        // the default for an explicit command that disappeared while waiting.
+        const action = _selectedAction()
+        if (action && !_operation?.focusOnly)
+            _dispatchAction(action)
         else
             _finish(true)
     }
 
-    function _dispatchDefault(action) {
+    function _dispatchAction(action, watcher = null) {
         const source = notification
         // invoke() can synchronously remove/replace the notification. Stop
         // listening first, and deliver only the original source to the card.
@@ -74,7 +88,8 @@ QtObject {
                 action.invoke()
                 accepted = true
             } catch (error) {
-                console.warn("[NotificationOpen] default action failed: " + error)
+                watcher?.cancel()
+                console.warn("[NotificationOpen] action failed: " + error)
             }
         }
         finished(source, accepted)
@@ -86,6 +101,8 @@ QtObject {
             desktopId: record.identity?.desktopId || "",
             rawAppId: record.identity?.rawAppId || "",
             name: record.identity?.name || "",
+            urgent: record.isUrgent === true,
+            focused: root._isFocused(record),
             minimized: record.toplevel?.minimized === true
         }))
     }
@@ -138,10 +155,7 @@ QtObject {
 
     function _observe() {
         if (_phase === "launch") {
-            const id = Activation.matchWindow(_windows(), {
-                desktopEntry: _desktopId,
-                appName: notification?.appName || ""
-            })
+            const id = Activation.matchWindow(_windows(), notification, _desktopId)
             if (id)
                 _activate(id)
         } else if (_phase === "activate") {
@@ -153,11 +167,30 @@ QtObject {
         }
     }
 
-    function open() {
+    // The singleton can outlive a banner destroyed synchronously by invoke().
+    // Retain only identity data. A later click supersedes the pending restore.
+    function watchRestore(source, desktopId) {
+        cancel()
+        notification = { desktopEntry: source.desktopEntry || source.hints?.["desktop-entry"] || source.hints?.desktopEntry || "",
+            appName: source.appName || "", appIcon: source.appIcon || "" }
+        _operation = { active: true, focusOnly: true }
+        _desktopId = desktopId
+        _phase = "launch"
+        deadline.interval = activationTimeout
+        deadline.restart()
+    }
+
+    function open(action = null) {
         if (busy || !notification)
             return
         ++_generation
-        _operation = { active: true, launchPending: true }
+        const focusOnly = Activation.preferExistingWindow(notification, action)
+        if (!Activation.opensWindow(action)) {
+            _dispatchAction(action)
+            return
+        }
+        restoreService?.cancel()
+        _operation = { active: true, launchPending: true, focusOnly, actionId: action?.identifier }
         // Resolve a live installed entry; never retain its QObject across an
         // async launch or accept a synthetic AppIdentityService desktop id.
         // The strongest identity that names an installed entry decides: when
@@ -165,15 +198,26 @@ QtObject {
         // nothing to launch, and weaker hints (an icon, a display name) must
         // not substitute some other application for it.
         let desktopId = ""
+        let backgroundService = false
         for (const hint of Activation.identityCandidates(notification)) {
             const entry = lookupEntry(hint)
             if (entry) {
                 desktopId = Activation.launchableEntryId(entry)
+                backgroundService = entry.noDisplay === true
                 break
             }
         }
         const plan = Activation.planClick(notification, _windows(), desktopId)
-        if (plan.kind === "none") {
+        const restore = action || Activation.defaultAction(notification)
+        // Never toggle a tray icon while a tracked window can be raised.
+        if (plan.kind !== "activate" && !backgroundService && restoreService
+                && restoreService.restoreTray(notification, desktopId)) {
+            _finish(true)
+        } else if (plan.kind !== "activate" && restore && (action || focusOnly || restoreService)) {
+            const watcher = backgroundService ? null : restoreService
+            watcher?.watchRestore(notification, desktopId)
+            _dispatchAction(restore, watcher)
+        } else if (plan.kind === "none") {
             const source = notification
             cancel()
             nothingToOpen(source)

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -14,6 +14,7 @@ if (!process.argv.includes("--session")) {
     let shell;
     try {
         copyFileSync(new URL("dbus.qml", import.meta.url), join(directory, "shell.qml"));
+        symlinkSync(new URL("../../shell/shared", import.meta.url), join(directory, "shared"), "dir");
         // Load the production entry point unchanged; each QML file resolves its
         // own imports, so fixture imports cannot hide missing production types.
         const notifications = join(directory, "desktop/modules/notifications");
@@ -59,6 +60,7 @@ import qs.desktop.modules.notifications
 QtObject {
     property var sourceModel
     property int records: 0
+    function retireAllBanners() {}
     function _collectNotifications() { return [] }
     function pushHistory(n) {
         records++

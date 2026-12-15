@@ -210,6 +210,7 @@ PersistentPanelWindow {
         scale: AppearanceTokens.motion.popupStartScale + (1 - AppearanceTokens.motion.popupStartScale) * panel.revealProgress
         transformOrigin: panel.motionOrigin
         NotificationHistoryPane {
+            onSenderOpened: panel.close()
             id: historyPane
             x: 20; y: 8; width: Math.max(1, parent.width - 40)
             maximumHeight: Math.min(560, Math.max(208, panel.availableHeight - 16))

@@ -499,6 +499,7 @@ PanelWindow {
             NotificationOpenController {
                 id: opener
                 notification: card.notification
+                restoreService: NotificationRestoreService
                 windowService: WindowService
                 launcher: DockModelService
                 lookupEntry: function(hint) { return AppPresentationService.entryFor(hint) }
@@ -913,13 +914,7 @@ PanelWindow {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         actionRow.expanded = false
-                                        opener.cancel()
-                                        const resident = card.notification?.resident ?? false
-                                        modelData.invoke()
-                                        // Acted on: the banner goes. A resident
-                                        // notice retires into history (its sender
-                                        // keeps it), any other closes.
-                                        card.close(resident)
+                                        opener.open(modelData)
                                     }
                                 }
                             }
@@ -989,10 +984,7 @@ PanelWindow {
                                 textColor: card.foregroundColor
                                 onActivated: {
                                     actionRow.expanded = false
-                                    opener.cancel()
-                                    const resident = card.notification?.resident ?? false
-                                    modelData.invoke()
-                                    card.close(resident)
+                                    opener.open(modelData)
                                 }
                             }
                         }
