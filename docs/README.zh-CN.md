@@ -4,6 +4,8 @@
 
 英文为默认；双语指南顶部提供中文对照。项目介绍提供 [English](../README.md)、[简体中文](../README.zh-CN.md)、[日本語](../README.ja.md)和 [Español](../README.es.md)版本；详细操作由以下指南负责。
 
+定制分支：[协作指南](../AGENTS.md) · [架构导航](../ARCHITECTURE.md) · [变更记录](../CHANGELOG.md)。
+
 ## 用户与发布
 
 | 主题 | 权威入口 |

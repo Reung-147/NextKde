@@ -4,6 +4,8 @@
 .agents/
 CLAUDE.md
 AGENTS.md
+!/AGENTS.md
+/PROGRESS.md
 .zcode/
 .opencode/
 .loop/
