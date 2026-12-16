@@ -18,6 +18,11 @@
 
 ## 接管和能力检查
 
+登录时，主 Shell 通过 `Wants` 拉起 `kos-splash.service`，无需单独启用。启动画面在 KWin 就绪后启动，
+在同一次启动事务中先于 plasmashell 和主 Shell。它通过 Quickshell IPC 报告各输出是否都已提交首帧。
+服务短暂轮询，启动超时为 3 秒，失败时桌面仍可启动。主 Shell 仍在 plasmashell 之后启动，
+由 `StartupSplash.qml` 在入场动画开始时关闭遮罩。启动画面最多保留 30 秒。更新时需同时部署用户服务和 Shell QML。
+
 显式接管，各输出图像/调色就绪后，平台先备份逐屏原图到 `~/.local/share/kos/plasma-wallpaper-backup.json`，再设置小黑白占位图。
 关闭时恢复，失败保留 Plasma 并报告错误。根据当前 ShellPackage 定位配置，不固定 appletsrc；预览结束恢复原 KWin 显示桌面状态。
 

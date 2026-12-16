@@ -4,6 +4,10 @@
 
 Changes relative to upstream commit `61914e40`. Dates describe source changes, not release or installation dates.
 
+## Unreleased — 2026-12-16
+
+- **Login:** Start the KOS splash before the Plasma desktop to cover the previous wallpaper while the Shell loads.
+
 ## Unreleased — 2026-12-15
 
 - **Desktop:** Open details from the top bar clock and activity widget. Clock and system widgets prefer the corresponding KDE app and fall back to details. Drag widgets across the available desktop in either mode; placement snaps to a grid that reserves space for the Dock. [Layout guide](docs/DesktopIcons.md)
@@ -14,6 +18,10 @@ Changes relative to upstream commit `61914e40`. Dates describe source changes, n
 ## 定制分支变更记录
 
 相对于上游提交 `61914e40` 的源码改动。日期不代表已发布或已安装。
+
+### 未发布 — 2026-12-16
+
+- **登录**：提前显示 KOS 启动画面，遮住主 Shell 加载期间短暂出现的 Plasma 旧壁纸。
 
 ### 未发布 — 2026-12-15
 

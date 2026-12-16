@@ -2,10 +2,11 @@
 
 Packaging contains files that are copied or rendered by `tools/kosctl`:
 
-- `systemd/kos-platform.service`, `systemd/kos-data.service`, and
-  `systemd/kos-shell.service.in` are user units installed to
+- `systemd/kos-platform.service`, `../services/data-service/systemd/kos-data.service.in`,
+  `systemd/kos-splash.service.in` and `systemd/kos-shell.service.in` are user units installed to
   `${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/`. The shell unit requires
-  the platform unit and starts after it.
+  the platform unit and starts after it. It pulls in the optional splash before
+  plasmashell at login. Only the main Shell waits for plasmashell.
 - `desktop/kos-settings.desktop.in` and `desktop/org.kos.Platform.desktop.in` are
   rendered with the selected install prefix and installed to
   `~/.local/share/applications/`. The hidden platform entry declares KWin's
