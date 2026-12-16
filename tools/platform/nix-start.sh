@@ -79,7 +79,7 @@ fix_broken_links() {
     [[ -d "$services_dir" ]] || return 1
 
     local fixed=false
-    for unit in kos-platform.service kos-data.service kos-shell.service; do
+    for unit in kos-platform.service kos-data.service kos-splash.service kos-shell.service; do
         local target="$unit_dir/$unit"
         local source="$services_dir/$unit"
         
@@ -101,7 +101,7 @@ start_services() {
     
     # Auto-fix broken links
     local needs_fix=false
-    for unit in kos-platform.service kos-data.service kos-shell.service; do
+    for unit in kos-platform.service kos-data.service kos-splash.service kos-shell.service; do
         if [[ ! -e "$unit_dir/$unit" ]]; then
             needs_fix=true
             break

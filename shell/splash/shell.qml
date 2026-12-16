@@ -6,7 +6,7 @@
 // instead: this config owns nothing but a background with three dots, and its
 // event loop has nothing else to do. The background is the appearance's black
 // (dark) or white (light) surface, or the picture chosen in Settings → Theme →
-// Desktop arrival. Started by kos-shell.service in parallel with the Shell,
+// Desktop arrival. Started by kos-splash.service before plasmashell,
 // stopped by StartupSplash.qml once the arrival animation begins.
 import QtQuick
 import Quickshell
@@ -74,6 +74,17 @@ ShellRoot {
         }
     }
 
+    // Report a submitted frame, not just a parsed configuration. A slow
+    // monitor must not leave the desktop waiting beyond the unit timeout.
+    property int paintedOutputs: 0
+    IpcHandler {
+        target: "splash"
+        function status(): string {
+            return root.paintedOutputs > 0 && root.paintedOutputs >= Quickshell.screens.length
+                ? "ready" : "loading"
+        }
+    }
+
     Variants {
         model: Quickshell.screens
         delegate: PanelWindow {
@@ -99,6 +110,19 @@ ShellRoot {
             readonly property bool lightInk: root.dark || pictureLayer.visible
 
             Rectangle {
+                id: backdrop
+                property bool painted: false
+                Connections {
+                    target: backdrop.Window.window
+                    enabled: !backdrop.painted
+                    function onFrameSwapped() {
+                        if (backdrop.painted)
+                            return
+                        backdrop.painted = true
+                        root.paintedOutputs++
+                    }
+                }
+                Component.onDestruction: if (painted) root.paintedOutputs--
                 anchors.fill: parent
                 color: root.dark ? "#000000" : "#ffffff"
             }

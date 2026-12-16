@@ -36,6 +36,17 @@ def load(shell, env, log_path, expected_missing=None):
                 time.sleep(0.2)
             else:
                 raise RuntimeError(f'Shell did not load: {text}')
+            if shell.name == 'splash':
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    status = subprocess.run(
+                        [quickshell, 'ipc', '--pid', str(process.pid), 'call', 'splash', 'status'],
+                        env=env, capture_output=True, text=True, timeout=2)
+                    if status.stdout.strip() == 'ready':
+                        break
+                    time.sleep(0.05)
+                else:
+                    raise RuntimeError('Splash did not submit its first frame')
             time.sleep(4)
             if process.poll() is not None:
                 raise RuntimeError('Shell died after loading')

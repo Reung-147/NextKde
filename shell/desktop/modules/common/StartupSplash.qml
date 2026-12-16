@@ -1,6 +1,6 @@
 // Stops the login spinner (splash/shell.qml) when the arrival animation takes
-// the screen over. The spinner itself is started by kos-shell.service in
-// parallel with this process: no QML here runs until the whole desktop tree
+// the screen over. The spinner itself is started by kos-splash.service
+// before plasmashell: no QML here runs until the whole desktop tree
 // has been constructed, which is exactly the wait the spinner exists for, so
 // starting it from here would miss most of it.
 import QtQuick

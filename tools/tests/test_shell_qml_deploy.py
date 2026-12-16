@@ -94,6 +94,22 @@ class ShellDeployment(unittest.TestCase):
         self.assert_materialized()
         self.assertTrue((self.output / 'shared/qml/future/Extra.qml').is_file())
 
+    def test_login_splash_precedes_plasma_without_blocking_shell_on_failure(self):
+        units = ROOT / 'packaging/systemd'
+        shell = (units / 'kos-shell.service.in').read_text()
+        splash = (units / 'kos-splash.service.in').read_text()
+        self.assertRegex(shell, r'(?m)^Wants=.*kos-splash\.service')
+        self.assertNotRegex(shell, r'(?m)^Requires=.*kos-splash')
+        self.assertNotIn('/kos/splash', shell)
+        self.assertIn('After=plasma-plasmashell.service', shell)
+        self.assertIn('After=plasma-kwin_wayland.service', splash)
+        self.assertIn('Before=plasma-plasmashell.service kos-shell.service', splash)
+        self.assertNotIn('After=graphical-session.target', splash)
+        self.assertIn('TimeoutStartSec=3s', splash)
+        self.assertIn('RuntimeMaxSec=30s', splash)
+        self.assertIn('kos-splash.service.in', KOSCTL)
+        self.assertIn('kos-splash.service', function('uninstall'))
+
     def test_shell_unit_stops_through_graceful_ipc(self):
         unit = (ROOT / 'packaging/systemd/kos-shell.service.in').read_text()
         service = service_section(unit)

@@ -55,6 +55,7 @@ core_targets=(
     "$prefix/libexec/kos-platform"
     "$prefix/libexec/kos-data-service"
     "$prefix/bin/kos-settings"
+    "$unit_dir/kos-splash.service"
     "$unit_dir/kos-shell.service"
     "$unit_dir/kos-platform.service"
     "$unit_dir/kos-data.service"

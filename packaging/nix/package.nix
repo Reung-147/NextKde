@@ -59,6 +59,9 @@ let
       runHook preInstall
       mkdir -p $out/lib/systemd/user
       sed 's|@QS_EXEC@|${qs_bin}|g' \
+        ${src}/packaging/systemd/kos-splash.service.in \
+        > $out/lib/systemd/user/kos-splash.service
+      sed 's|@QS_EXEC@|${qs_bin}|g' \
         ${src}/packaging/systemd/kos-shell.service.in \
         > $out/lib/systemd/user/kos-shell.service
       sed -i 's|^Environment=QML2_IMPORT_PATH=.*|Environment=QML2_IMPORT_PATH=%h/.config/quickshell/kos:${kos-spatial3d}/lib/qt6/qml:${pkgs.kdePackages.qtquick3d}/lib/qt-6/qml:${pkgs.kdePackages.qt5compat}/lib/qt-6/qml|' $out/lib/systemd/user/kos-shell.service
@@ -162,6 +165,8 @@ stdenv.mkDerivation {
     cp ${patched-platform-service}/lib/systemd/user/kos-platform.service \
       $out/lib/systemd/user/
     cp ${patched-data-service}/lib/systemd/user/kos-data.service \
+      $out/lib/systemd/user/
+    cp ${patched-shell-service}/lib/systemd/user/kos-splash.service \
       $out/lib/systemd/user/
     cp ${patched-shell-service}/lib/systemd/user/kos-shell.service \
       $out/lib/systemd/user/

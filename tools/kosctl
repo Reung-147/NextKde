@@ -1144,6 +1144,7 @@ deploy_artifacts() {
     if [[ "$nix_artifact" == true ]]; then
         install -m 0644 "$artifact_root/lib/systemd/user/kos-platform.service" "$runtime_unit_dir/"
         install -m 0644 "$artifact_root/lib/systemd/user/kos-data.service"     "$runtime_unit_dir/"
+        install -m 0644 "$artifact_root/lib/systemd/user/kos-splash.service"   "$runtime_unit_dir/"
         install -m 0644 "$artifact_root/lib/systemd/user/kos-shell.service"    "$runtime_unit_dir/"
     else
         sed "s|%h/.local|$prefix|g" \
@@ -1168,10 +1169,14 @@ deploy_artifacts() {
             exit 1
         fi
         sed "s|@QS_EXEC@|$qs_bin_now|g" \
+            "$project_dir/packaging/systemd/kos-splash.service.in" \
+            > "$runtime_unit_dir/kos-splash.service"
+        sed "s|@QS_EXEC@|$qs_bin_now|g" \
             "$project_dir/packaging/systemd/kos-shell.service.in" \
             > "$runtime_unit_dir/kos-shell.service"
     fi
-    chmod 0644 "$runtime_unit_dir/kos-platform.service" \
+    chmod 0644 "$runtime_unit_dir/kos-splash.service" \
+        "$runtime_unit_dir/kos-platform.service" \
         "$runtime_unit_dir/kos-data.service" \
         "$runtime_unit_dir/kos-shell.service"
 
@@ -2206,7 +2211,8 @@ uninstall() {
         printf 'An SDDM theme from an earlier install is still present; remove it with:\n'
         printf '  sudo rm -rf /usr/share/sddm/themes/kos /etc/sddm.conf.d/kos-theme.conf\n'
     fi
-    rm -f "$runtime_unit_dir/kos-shell.service" \
+    rm -f "$runtime_unit_dir/kos-splash.service" \
+        "$runtime_unit_dir/kos-shell.service" \
         "$runtime_unit_dir/kos-platform.service" \
         "$runtime_unit_dir/kos-data.service"
     if command -v systemctl >/dev/null 2>&1; then
