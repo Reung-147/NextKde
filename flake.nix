@@ -78,6 +78,10 @@
           i18n.inputMethod.fcitx5.addons = [ kos.passthru.kos-platform ];
 
           # Systemd user services — declaratively defined with Nix store paths
+          systemd.user.units."kos-splash.service".text = builtins.replaceStrings
+            [ "@QS_EXEC@" "After=plasma-kwin_wayland.service" ]
+            [ qs_bin "After=plasma-kwin_wayland.service kos-shell-init.service" ]
+            (builtins.readFile ./packaging/systemd/kos-splash.service.in);
           systemd.user.services = {
             # Oneshot: copy shell QML to ~/.config/quickshell/kos/
             kos-shell-init = {
@@ -126,7 +130,7 @@
               description = "KOS Quickshell desktop shell";
               wantedBy = [ "graphical-session.target" ];
               requires = [ "kos-platform.service" "kos-shell-init.service" ];
-              wants = [ "kos-data.service" ];
+              wants = [ "kos-data.service" "kos-splash.service" ];
               after = [ "graphical-session.target" "plasma-kwin_wayland.service" "plasma-plasmashell.service"
                 "kos-platform.service" "kos-data.service" "kos-shell-init.service" ];
               partOf = [ "graphical-session.target" ];

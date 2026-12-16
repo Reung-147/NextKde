@@ -754,7 +754,7 @@ verify_install() {
         else warn "缺少 $KOS_PREFIX/$f"; failed=1; fi
     done
 
-    for f in kos-platform.service kos-data.service kos-shell.service; do
+    for f in kos-platform.service kos-data.service kos-splash.service kos-shell.service; do
         if [[ -f "$cfg/systemd/user/$f" ]]; then ok "用户服务 $f"
         else warn "用户服务 $f 未部署"; failed=1; fi
     done

@@ -2,7 +2,7 @@
 Description=KOS Quickshell desktop shell
 Requires=kos-platform.service
 After=graphical-session.target kos-platform.service
-Wants=kos-data.service
+Wants=kos-data.service kos-splash.service
 After=kos-data.service
 # KDE marks graphical-session.target active before kwin_wayland has its
 # Wayland socket ready. Waiting on the compositor service prevents the
@@ -43,11 +43,6 @@ ExecStart=@QS_EXEC@ --no-duplicate -c kos
 ExecStop=-/bin/sh -c '@QS_EXEC@ kill --pid "$MAINPID" || true; while [ -n "$MAINPID" ] && kill -0 "$MAINPID" 2>/dev/null; do sleep 0.1; done'
 # Bound logout/restart if QML teardown hangs; systemd then falls back to SIGTERM.
 TimeoutStopSec=10s
-# Login spinner in its own Quickshell instance: this process cannot run any QML
-# until the desktop tree is built, so a spinner started from there would only
-# appear at the end of the wait. The Shell stops it when the arrival animation
-# starts (StartupSplash.qml); %h matches the QML2_IMPORT_PATH line above.
-ExecStartPost=/bin/sh -c '@QS_EXEC@ -n -p %h/.config/quickshell/kos/splash >/dev/null 2>&1 &'
 Restart=on-failure
 RestartSec=2
 

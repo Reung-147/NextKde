@@ -34,6 +34,7 @@ kos-platform → kos-ai-worker → 本地模型推理（可选）
 独立 Calendar 应用 → kos-pim-service（外部应用所有、按需激活）
 ```
 
+- `kos-shell.service` 通过 `Wants` 拉起短时的 `kos-splash.service`。同一登录事务中，启动画面在 KWin 之后、Plasma 桌面之前等待各输出首帧，启动超时为 3 秒。保留主 Shell 在 plasmashell 之后启动的顺序，启动画面失败不得阻断桌面。
 - `kos-shell.service`、`kos-platform.service`、`kos-data.service` 是 systemd 用户服务。Shell 必需平台服务，并期望数据服务可用；用户 unit 随图形会话管理。模板见 `packaging/systemd/` 及 `services/data-service/systemd/`。
 - Shell 到平台/数据服务使用 `$XDG_RUNTIME_DIR/kos-platform.sock` 和 `$XDG_RUNTIME_DIR/kos-data.sock`，UTF-8 JSON Lines。请求携带 `version/requestId/operation/payload`，响应通过 `requestId` 匹配，成功为 `ok/result`，失败为 `ok/error`；事件独立于请求。契约见 [platform.v1](shared/contracts/platform.v1.md)、[契约索引](shared/contracts/README.md)。
 - `JsonlClient` 统一有界队列、超时及重连；两个服务各自管理连接/待处理表。读请求可按策略排队，断连写入快速失败，避免重连回放陈旧动作。

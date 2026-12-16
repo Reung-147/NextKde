@@ -24,6 +24,13 @@ owns the theme host contract. This document owns runtime orchestration.
 
 ## Takeover and capability checks
 
+At login the Shell wants `kos-splash.service`. No separate enable step is required. In the same
+startup transaction the splash starts after KWin and before plasmashell and the main Shell.
+The unit briefly polls Quickshell IPC for the first frame on every output. Startup times out
+after three seconds and failure still allows the desktop to start. The main Shell starts after
+plasmashell and `StartupSplash.qml` dismisses the overlay when the arrival animation begins.
+The splash expires after 30 seconds. Deploy the user units and Shell QML together.
+
 Takeover is explicit. After every output image and palette are ready, platform backs up per-output
 original paths to `~/.local/share/kos/plasma-wallpaper-backup.json` and installs a small black/white
 placeholder wallpaper. Disabling restores originals. Failure retains Plasma wallpaper and reports

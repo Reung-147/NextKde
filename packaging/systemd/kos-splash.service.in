@@ -1,0 +1,19 @@
+[Unit]
+Description=KOS login splash
+After=plasma-kwin_wayland.service
+Before=plasma-plasmashell.service kos-shell.service
+PartOf=graphical-session.target kos-shell.service
+ConditionPathExists=%h/.config/quickshell/kos/splash/shell.qml
+
+[Service]
+Type=exec
+Environment=QS_DISABLE_FILE_WATCHER=1
+ExecStart=@QS_EXEC@ -n -p %h/.config/quickshell/kos/splash
+# Process startup precedes the first Wayland frame. Only wait briefly for
+# that frame, and never make Plasma or the desktop require a working splash.
+ExecStartPost=-:/bin/sh -c 'i=0; while [ "$i" -lt 30 ]; do \
+    [ "$(@QS_EXEC@ ipc --pid "$MAINPID" call splash status 2>/dev/null)" = ready ] && exit 0; \
+    i=$((i+1)); sleep 0.05; done'
+TimeoutStartSec=3s
+TimeoutStopSec=1s
+RuntimeMaxSec=30s
